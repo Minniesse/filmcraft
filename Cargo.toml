@@ -66,7 +66,7 @@ craft-dpx = { version = "0.1.0", git = "https://github.com/Minniesse/craft-libs"
 # Shared YUV4MPEG2 parser and frame index.
 craft-jsonrpc = { version = "0.1.0", git = "https://github.com/Minniesse/craft-libs", rev = "0ac0a51971ca11537b4aa1ab44b17c8587e928b3", features = ["async-lines"] }
 craft-fcproj-format = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "3af2280ee3434a2c860012df2f440652621c2c81" }
-craft-font-catalog = { version = "0.1.0", git = "https://github.com/Minniesse/craft-libs", rev = "0ac0a51971ca11537b4aa1ab44b17c8587e928b3", default-features = false }
+craft-font-catalog = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "a4db799563c9ccd7217e1731ec34c58f6ba57248", default-features = false }
 craft-control-protocol = { version = "0.1.0", git = "https://github.com/Minniesse/craft-libs", rev = "0ac0a51971ca11537b4aa1ab44b17c8587e928b3" }
 craft-y4m = { version = "0.1.0", git = "https://github.com/Minniesse/craft-libs", rev = "0ac0a51971ca11537b4aa1ab44b17c8587e928b3" }
 # Shared lossless JPEG decoding for DNG.
@@ -93,13 +93,13 @@ craft-captions = { version = "0.1.0", git = "https://github.com/Minniesse/craft-
 
 # ui
 # Shared frontend components; keep this dependency above the engine boundary.
-craft-ui = { version = "0.1.0", git = "https://github.com/Minniesse/craft-libs", rev = "0ac0a51971ca11537b4aa1ab44b17c8587e928b3" }
-craft-behavior = { git = "https://github.com/Minniesse/craft-libs", rev = "0ac0a51971ca11537b4aa1ab44b17c8587e928b3" }
+craft-ui = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "a4db799563c9ccd7217e1731ec34c58f6ba57248" }
+craft-behavior = { git = "https://github.com/storytold/craft-libs", rev = "a4db799563c9ccd7217e1731ec34c58f6ba57248" }
 # The runtime host (ui-egui `framework`): the app's host services, window services, binding overrides and theme mode.
-craft-host = { git = "https://github.com/Minniesse/craft-libs", rev = "0ac0a51971ca11537b4aa1ab44b17c8587e928b3" }
-craft-window = { git = "https://github.com/Minniesse/craft-libs", rev = "0ac0a51971ca11537b4aa1ab44b17c8587e928b3" }
-craft-keymap = { git = "https://github.com/Minniesse/craft-libs", rev = "0ac0a51971ca11537b4aa1ab44b17c8587e928b3" }
-craft-theme = { git = "https://github.com/Minniesse/craft-libs", rev = "0ac0a51971ca11537b4aa1ab44b17c8587e928b3" }
+craft-host = { git = "https://github.com/storytold/craft-libs", rev = "a4db799563c9ccd7217e1731ec34c58f6ba57248" }
+craft-window = { git = "https://github.com/storytold/craft-libs", rev = "a4db799563c9ccd7217e1731ec34c58f6ba57248" }
+craft-keymap = { git = "https://github.com/storytold/craft-libs", rev = "a4db799563c9ccd7217e1731ec34c58f6ba57248" }
+craft-theme = { git = "https://github.com/storytold/craft-libs", rev = "a4db799563c9ccd7217e1731ec34c58f6ba57248" }
 # egui 0.37: bundled fonts are opt-in, and the monochrome symbol/emoji faces moved to their own
 # feature. FilmCraft paints ✔ ✓ ✖ ⚡ ⚠ ⚙ ♪ ☑ in panel chrome, so both features are part of the
 # production font policy (system_fonts stays off).
