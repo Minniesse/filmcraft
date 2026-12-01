@@ -192,6 +192,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "alloc-no-stdlib"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c2fb6cfd47bf496ff64095c20eaba0c201404ee38714d4142fcfa1dc334fcc7a"
+
+[[package]]
+name = "alloc-stdlib"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0b5c1865780388bfa186411ab5f247819487fc4864c6e9c3106611fa347586e1"
+dependencies = [
+ "alloc-no-stdlib",
+]
+
+[[package]]
 name = "allocator-api2"
 version = "0.2.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -752,6 +767,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "brotli"
+version = "9.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9071f285ed78f04f37d675abaaef5de7689e2f30a216c8dc6795465d81910a13"
+dependencies = [
+ "alloc-no-stdlib",
+ "alloc-stdlib",
+ "brotli-decompressor",
+]
+
+[[package]]
+name = "brotli-decompressor"
+version = "6.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "50986a054f56ca3e15382f3c09abee2bf494c00311b238daae118a06bc1c15f1"
+dependencies = [
+ "alloc-no-stdlib",
+ "alloc-stdlib",
+]
+
+[[package]]
 name = "built"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1289,12 +1325,24 @@ dependencies = [
 [[package]]
 name = "craft-aaf"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
 dependencies = [
  "craft-audio",
  "craft-cfb",
  "craft-timeline",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "craft-appkit"
+version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+dependencies = [
+ "block2 0.6.2",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-graphics",
+ "objc2-foundation 0.3.2",
 ]
 
 [[package]]
@@ -1310,6 +1358,14 @@ dependencies = [
 [[package]]
 name = "craft-atomic"
 version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+dependencies = [
+ "rustix 1.1.6",
+]
+
+[[package]]
+name = "craft-atomic"
+version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
 dependencies = [
  "rustix 1.1.6",
@@ -1318,10 +1374,10 @@ dependencies = [
 [[package]]
 name = "craft-audio"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
 dependencies = [
  "craft-media",
- "craft-xml",
+ "craft-xml 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
  "log",
  "rayon",
  "symphonia 0.6.1",
@@ -1331,15 +1387,33 @@ dependencies = [
 [[package]]
 name = "craft-behavior"
 version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+dependencies = [
+ "accesskit",
+ "bitflags 2.13.2",
+ "craft-host 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-keymap 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-theme 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-tracked 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-ui-macros 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "emath",
+ "kurbo",
+ "serde",
+ "smallvec",
+]
+
+[[package]]
+name = "craft-behavior"
+version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
 dependencies = [
  "accesskit",
  "bitflags 2.13.2",
- "craft-host",
- "craft-keymap",
- "craft-theme",
- "craft-tracked",
- "craft-ui-macros",
+ "craft-host 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-keymap 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-theme 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-tracked 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-ui-macros 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
  "emath",
  "kurbo",
  "serde",
@@ -1349,17 +1423,25 @@ dependencies = [
 [[package]]
 name = "craft-captions"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
 dependencies = [
  "craft-timeline",
- "craft-xml",
+ "craft-xml 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "craft-cfb"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+
+[[package]]
+name = "craft-cloud-ui"
+version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+dependencies = [
+ "egui",
+]
 
 [[package]]
 name = "craft-cloud-ui"
@@ -1372,12 +1454,17 @@ dependencies = [
 [[package]]
 name = "craft-codepage"
 version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+
+[[package]]
+name = "craft-codepage"
+version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
 
 [[package]]
 name = "craft-color"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
 dependencies = [
  "serde",
 ]
@@ -1385,10 +1472,19 @@ dependencies = [
 [[package]]
 name = "craft-control-protocol"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
 dependencies = [
+ "getrandom 0.3.4",
  "serde_json",
  "subtle",
+]
+
+[[package]]
+name = "craft-docpath"
+version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+dependencies = [
+ "serde",
 ]
 
 [[package]]
@@ -1402,7 +1498,7 @@ dependencies = [
 [[package]]
 name = "craft-dpx"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
 dependencies = [
  "thiserror 2.0.21",
 ]
@@ -1410,9 +1506,10 @@ dependencies = [
 [[package]]
 name = "craft-exr"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
 dependencies = [
  "flate2",
+ "serde",
  "serde_json",
 ]
 
@@ -1424,6 +1521,20 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "craft-font-catalog"
+version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+dependencies = [
+ "harfrust 0.13.3",
+ "kurbo",
+ "skrifa 0.47.0",
+ "thiserror 2.0.21",
+ "unicode-bidi",
+ "unicode-segmentation",
+ "windows-registry",
 ]
 
 [[package]]
@@ -1443,12 +1554,17 @@ dependencies = [
 [[package]]
 name = "craft-fonts-build"
 version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+
+[[package]]
+name = "craft-fonts-build"
+version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
 
 [[package]]
 name = "craft-frame"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
 dependencies = [
  "craft-color",
  "craft-time",
@@ -1459,9 +1575,22 @@ dependencies = [
 [[package]]
 name = "craft-hdr"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
 dependencies = [
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "craft-host"
+version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+dependencies = [
+ "bitflags 2.13.2",
+ "craft-i18n 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "egui",
+ "serde",
+ "toml 1.1.6+spec-1.1.0",
+ "web-time",
 ]
 
 [[package]]
@@ -1470,11 +1599,41 @@ version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
 dependencies = [
  "bitflags 2.13.2",
- "craft-i18n",
+ "craft-i18n 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
  "egui",
  "serde",
  "toml 1.1.6+spec-1.1.0",
  "web-time",
+]
+
+[[package]]
+name = "craft-i18n"
+version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+dependencies = [
+ "brotli",
+ "brotli-decompressor",
+ "chrono",
+ "fixed_decimal",
+ "icu_calendar",
+ "icu_collator",
+ "icu_datetime",
+ "icu_decimal",
+ "icu_locale_core",
+ "icu_locale_fallback",
+ "icu_normalizer",
+ "icu_plurals",
+ "icu_properties",
+ "icu_provider",
+ "icu_provider_adapters",
+ "icu_provider_blob",
+ "icu_time",
+ "log",
+ "objc2-foundation 0.3.2",
+ "sys-locale",
+ "unicode-bidi",
+ "windows-registry",
+ "writeable",
 ]
 
 [[package]]
@@ -1508,7 +1667,7 @@ dependencies = [
 [[package]]
 name = "craft-jpeg"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
 dependencies = [
  "thiserror 2.0.21",
 ]
@@ -1516,7 +1675,7 @@ dependencies = [
 [[package]]
 name = "craft-jsonrpc"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
 dependencies = [
  "serde_json",
  "tokio",
@@ -1525,13 +1684,28 @@ dependencies = [
 [[package]]
 name = "craft-keymap"
 version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+dependencies = [
+ "craft-host 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-i18n 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-tracked 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-ui-macros 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-xml 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "egui",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "craft-keymap"
+version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
 dependencies = [
- "craft-host",
- "craft-i18n",
- "craft-tracked",
- "craft-ui-macros",
- "craft-xml",
+ "craft-host 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-i18n 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-tracked 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-ui-macros 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-xml 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
  "egui",
  "serde",
  "serde_json",
@@ -1540,7 +1714,7 @@ dependencies = [
 [[package]]
 name = "craft-media"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
 dependencies = [
  "chrono",
  "thiserror 2.0.21",
@@ -1549,15 +1723,24 @@ dependencies = [
 [[package]]
 name = "craft-media-source"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
 dependencies = [
  "craft-audio",
  "craft-color",
  "craft-frame",
  "craft-media",
  "craft-time",
+ "craft-video",
  "serde",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "craft-pdf"
+version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+dependencies = [
+ "serde",
 ]
 
 [[package]]
@@ -1571,17 +1754,50 @@ dependencies = [
 [[package]]
 name = "craft-platform"
 version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+dependencies = [
+ "async-channel",
+ "async-io",
+ "async-process",
+ "craft-appkit 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-atomic 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-docpath 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-host 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-i18n 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-theme 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "futures-lite",
+ "js-sys",
+ "log",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "rfd",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "web-time",
+ "windows 0.62.2",
+ "x11rb",
+ "xcap",
+ "zbus",
+]
+
+[[package]]
+name = "craft-platform"
+version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
 dependencies = [
  "async-channel",
  "async-io",
  "async-process",
  "core-graphics2",
- "craft-atomic",
- "craft-docpath",
- "craft-host",
- "craft-i18n",
- "craft-theme",
+ "craft-atomic 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-docpath 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-host 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-i18n 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-theme 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
  "futures-lite",
  "js-sys",
  "log",
@@ -1602,7 +1818,7 @@ dependencies = [
 [[package]]
 name = "craft-png"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
 dependencies = [
  "png",
  "thiserror 2.0.21",
@@ -1611,12 +1827,24 @@ dependencies = [
 [[package]]
 name = "craft-psd"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
 dependencies = [
  "encoding_rs",
  "flate2",
  "rayon",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "craft-quit"
+version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+dependencies = [
+ "dispatch2",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]
@@ -1634,7 +1862,7 @@ dependencies = [
 [[package]]
 name = "craft-raw"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
 dependencies = [
  "craft-tiff",
  "miniz_oxide 0.9.1",
@@ -1648,10 +1876,27 @@ dependencies = [
 [[package]]
 name = "craft-settings"
 version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+dependencies = [
+ "craft-atomic 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-host 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "dirs",
+ "log",
+ "serde",
+ "serde_json",
+ "toml 1.1.6+spec-1.1.0",
+ "toml_edit 0.25.15+spec-1.1.0",
+ "web-sys",
+ "web-time",
+]
+
+[[package]]
+name = "craft-settings"
+version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
 dependencies = [
- "craft-atomic",
- "craft-host",
+ "craft-atomic 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-host 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
  "dirs",
  "log",
  "serde",
@@ -1665,14 +1910,31 @@ dependencies = [
 [[package]]
 name = "craft-sniff"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+
+[[package]]
+name = "craft-svg"
+version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+dependencies = [
+ "craft-xml 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "flate2",
+ "kurbo",
+ "quick-xml 0.41.0",
+ "resvg",
+ "roxmltree",
+ "thiserror 2.0.21",
+ "usvg",
+ "vectorcraft-geom",
+ "vectorcraft-pathops",
+]
 
 [[package]]
 name = "craft-svg"
 version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
 dependencies = [
- "craft-xml",
+ "craft-xml 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
  "flate2",
  "kurbo",
  "quick-xml 0.41.0",
@@ -1687,9 +1949,24 @@ dependencies = [
 [[package]]
 name = "craft-tga"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
 dependencies = [
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "craft-theme"
+version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+dependencies = [
+ "bitflags 2.13.2",
+ "craft-tracked 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-ui-macros 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "ecolor",
+ "log",
+ "serde",
+ "serde_json",
+ "smallvec",
 ]
 
 [[package]]
@@ -1698,8 +1975,8 @@ version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
 dependencies = [
  "bitflags 2.13.2",
- "craft-tracked",
- "craft-ui-macros",
+ "craft-tracked 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-ui-macros 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
  "ecolor",
  "log",
  "serde",
@@ -1710,7 +1987,7 @@ dependencies = [
 [[package]]
 name = "craft-tiff"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -1720,7 +1997,7 @@ dependencies = [
 [[package]]
 name = "craft-time"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -1729,14 +2006,19 @@ dependencies = [
 [[package]]
 name = "craft-timeline"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
 dependencies = [
  "craft-time",
- "craft-xml",
+ "craft-xml 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
  "serde",
  "serde_json",
  "web-time",
 ]
+
+[[package]]
+name = "craft-tracked"
+version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
 
 [[package]]
 name = "craft-tracked"
@@ -1746,15 +2028,45 @@ source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e17
 [[package]]
 name = "craft-ui"
 version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+dependencies = [
+ "craft-cloud-ui 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-ui-canvas 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-ui-contract 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-ui-panels 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-ui-patterns 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-ui-shell 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-ui-widgets 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+]
+
+[[package]]
+name = "craft-ui"
+version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
 dependencies = [
- "craft-cloud-ui",
- "craft-ui-canvas",
- "craft-ui-contract",
- "craft-ui-panels",
- "craft-ui-patterns",
- "craft-ui-shell",
- "craft-ui-widgets",
+ "craft-cloud-ui 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-ui-canvas 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-ui-contract 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-ui-panels 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-ui-patterns 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-ui-shell 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-ui-widgets 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+]
+
+[[package]]
+name = "craft-ui-canvas"
+version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+dependencies = [
+ "craft-behavior 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-i18n 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-keymap 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-theme 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-ui-macros 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-ui-panels 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "egui",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -1762,12 +2074,12 @@ name = "craft-ui-canvas"
 version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
 dependencies = [
- "craft-behavior",
- "craft-i18n",
- "craft-keymap",
- "craft-theme",
- "craft-ui-macros",
- "craft-ui-panels",
+ "craft-behavior 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-i18n 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-keymap 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-theme 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-ui-macros 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-ui-panels 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
  "egui",
  "serde",
  "serde_json",
@@ -1776,24 +2088,62 @@ dependencies = [
 [[package]]
 name = "craft-ui-contract"
 version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+dependencies = [
+ "accesskit",
+ "craft-behavior 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-codepage 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-font-catalog 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-fonts-build 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-host 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-i18n 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-keymap 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-platform 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-quit 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-settings 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-svg 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-theme 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-tracked 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-ui-macros 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-window 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "egui",
+ "epaint_default_fonts",
+ "flate2",
+ "inventory",
+ "log",
+ "scoped-tls",
+ "serde",
+ "serde_json",
+ "siphasher",
+ "skrifa 0.44.0",
+ "smallvec",
+ "toml 1.1.6+spec-1.1.0",
+ "typeid",
+ "wasm-bindgen-futures",
+ "web-time",
+]
+
+[[package]]
+name = "craft-ui-contract"
+version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
 dependencies = [
  "accesskit",
- "craft-behavior",
- "craft-codepage",
- "craft-font-catalog",
- "craft-fonts-build",
- "craft-host",
- "craft-i18n",
- "craft-keymap",
- "craft-platform",
- "craft-quit",
- "craft-settings",
- "craft-svg",
- "craft-theme",
- "craft-tracked",
- "craft-ui-macros",
- "craft-window",
+ "craft-behavior 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-codepage 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-font-catalog 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-fonts-build 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-host 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-i18n 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-keymap 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-platform 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-quit 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-settings 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-svg 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-theme 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-tracked 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-ui-macros 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-window 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
  "egui",
  "epaint_default_fonts",
  "flate2",
@@ -1814,6 +2164,17 @@ dependencies = [
 [[package]]
 name = "craft-ui-macros"
 version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+dependencies = [
+ "proc-macro-crate 3.5.0",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "craft-ui-macros"
+version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
 dependencies = [
  "proc-macro-crate 3.5.0",
@@ -1825,16 +2186,34 @@ dependencies = [
 [[package]]
 name = "craft-ui-panels"
 version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+dependencies = [
+ "craft-behavior 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-host 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-i18n 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-keymap 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-quit 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-theme 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-ui-macros 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-ui-widgets 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "egui",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "craft-ui-panels"
+version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
 dependencies = [
- "craft-behavior",
- "craft-host",
- "craft-i18n",
- "craft-keymap",
- "craft-quit",
- "craft-theme",
- "craft-ui-macros",
- "craft-ui-widgets",
+ "craft-behavior 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-host 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-i18n 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-keymap 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-quit 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-theme 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-ui-macros 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-ui-widgets 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
  "egui",
  "serde",
  "serde_json",
@@ -1843,16 +2222,37 @@ dependencies = [
 [[package]]
 name = "craft-ui-patterns"
 version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+dependencies = [
+ "craft-behavior 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-host 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-i18n 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-keymap 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-pdf 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-theme 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-ui-macros 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-ui-panels 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "egui",
+ "serde",
+ "serde_json",
+ "toml 1.1.6+spec-1.1.0",
+ "toml_edit 0.25.15+spec-1.1.0",
+ "zeroize",
+]
+
+[[package]]
+name = "craft-ui-patterns"
+version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
 dependencies = [
- "craft-behavior",
- "craft-host",
- "craft-i18n",
- "craft-keymap",
- "craft-pdf",
- "craft-theme",
- "craft-ui-macros",
- "craft-ui-panels",
+ "craft-behavior 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-host 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-i18n 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-keymap 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-pdf 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-theme 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-ui-macros 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-ui-panels 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
  "egui",
  "serde",
  "serde_json",
@@ -1864,17 +2264,37 @@ dependencies = [
 [[package]]
 name = "craft-ui-shell"
 version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+dependencies = [
+ "craft-behavior 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-host 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-i18n 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-platform 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-svg 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-theme 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-ui-macros 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-ui-panels 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-window 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "egui",
+ "raw-window-handle",
+ "serde",
+ "web-time",
+]
+
+[[package]]
+name = "craft-ui-shell"
+version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
 dependencies = [
- "craft-behavior",
- "craft-host",
- "craft-i18n",
- "craft-platform",
- "craft-svg",
- "craft-theme",
- "craft-ui-macros",
- "craft-ui-panels",
- "craft-window",
+ "craft-behavior 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-host 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-i18n 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-platform 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-svg 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-theme 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-ui-macros 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-ui-panels 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-window 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
  "egui",
  "raw-window-handle",
  "serde",
@@ -1884,16 +2304,35 @@ dependencies = [
 [[package]]
 name = "craft-ui-widgets"
 version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+dependencies = [
+ "craft-behavior 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-host 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-i18n 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-keymap 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-svg 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-theme 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-ui-contract 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-ui-macros 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "egui",
+ "log",
+ "serde",
+ "smallvec",
+]
+
+[[package]]
+name = "craft-ui-widgets"
+version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
 dependencies = [
- "craft-behavior",
- "craft-host",
- "craft-i18n",
- "craft-keymap",
- "craft-svg",
- "craft-theme",
- "craft-ui-contract",
- "craft-ui-macros",
+ "craft-behavior 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-host 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-i18n 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-keymap 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-svg 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-theme 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-ui-contract 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-ui-macros 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
  "egui",
  "log",
  "serde",
@@ -1906,9 +2345,9 @@ version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
 dependencies = [
  "chrono",
- "craft-host",
- "craft-theme",
- "craft-ui",
+ "craft-host 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-theme 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-ui 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
  "dunce",
  "egui",
  "flate2",
@@ -1932,7 +2371,7 @@ dependencies = [
 [[package]]
 name = "craft-video"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
 dependencies = [
  "craft-media",
  "rav1e",
@@ -1943,7 +2382,7 @@ dependencies = [
 [[package]]
 name = "craft-web-api"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
 dependencies = [
  "js-sys",
  "serde_json",
@@ -1954,13 +2393,21 @@ dependencies = [
 [[package]]
 name = "craft-web-host"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
 dependencies = [
- "craft-host",
- "craft-platform",
+ "craft-host 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-platform 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
+]
+
+[[package]]
+name = "craft-win32"
+version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+dependencies = [
+ "winsafe",
 ]
 
 [[package]]
@@ -1974,14 +2421,38 @@ dependencies = [
 [[package]]
 name = "craft-window"
 version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+dependencies = [
+ "craft-appkit 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-atomic 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-behavior 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-host 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-settings 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-win32 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "egui",
+ "muda",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "raw-window-handle",
+ "serde",
+ "serde_json",
+ "wayland-client",
+ "winsafe",
+ "x11rb",
+]
+
+[[package]]
+name = "craft-window"
+version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
 dependencies = [
- "craft-appkit",
- "craft-atomic",
- "craft-behavior",
- "craft-host",
- "craft-settings",
- "craft-win32",
+ "craft-appkit 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-atomic 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-behavior 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-host 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-settings 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
+ "craft-win32 0.1.0 (git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248)",
  "egui",
  "muda",
  "objc2 0.6.5",
@@ -1998,6 +2469,16 @@ dependencies = [
 [[package]]
 name = "craft-xml"
 version = "0.1.0"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
+dependencies = [
+ "quick-xml 0.41.0",
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "craft-xml"
+version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
 dependencies = [
  "quick-xml 0.41.0",
@@ -2008,7 +2489,7 @@ dependencies = [
 [[package]]
 name = "craft-y4m"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=a4db799563c9ccd7217e1731ec34c58f6ba57248#a4db799563c9ccd7217e1731ec34c58f6ba57248"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
 dependencies = [
  "thiserror 2.0.21",
 ]
@@ -3017,7 +3498,7 @@ name = "filmcraft-engine"
 version = "0.20.1"
 dependencies = [
  "chrono",
- "craft-docpath",
+ "craft-docpath 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
  "craft-media",
  "filmcraft-audio-dsp",
  "filmcraft-captions",
@@ -3321,7 +3802,7 @@ dependencies = [
 name = "filmcraft-text"
 version = "0.20.1"
 dependencies = [
- "craft-font-catalog",
+ "craft-font-catalog 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
  "filmcraft-color",
  "harfrust 0.12.0",
  "skrifa 0.44.0",
@@ -3367,13 +3848,13 @@ name = "filmcraft-ui-egui"
 version = "0.20.1"
 dependencies = [
  "cpu-time",
- "craft-behavior",
- "craft-host",
- "craft-keymap",
- "craft-theme",
- "craft-ui",
+ "craft-behavior 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-host 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-keymap 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-theme 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
+ "craft-ui 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
  "craft-update",
- "craft-window",
+ "craft-window 0.1.0 (git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3)",
  "eframe",
  "egui",
  "egui_extras",

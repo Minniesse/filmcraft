@@ -22,6 +22,10 @@ needless_range_loop = "allow"
 type_complexity = "allow"
 undocumented_unsafe_blocks = "deny"
 
+[features]
+default = ["patent-codecs"]
+patent-codecs = ["filmcraft-export/patent-codecs"]
+
 [dependencies]
 filmcraft-bitstream = { workspace = true }
 craft-video = { workspace = true }

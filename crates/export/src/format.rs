@@ -83,6 +83,12 @@ pub enum Format {
 }
 
 impl Format {
+    /// Whether this format requires a codec excluded from this build.
+    pub fn codec_disabled(self) -> bool {
+        !cfg!(feature = "patent-codecs")
+            && matches!(self, Self::H264 | Self::Hevc | Self::ProRes | Self::DnxHr | Self::Apv | Self::MxfOp1a | Self::MxfOpAtom | Self::Aac)
+    }
+
     pub fn from_name(s: &str) -> Option<Format> {
         Some(match s.to_ascii_lowercase().replace([' ', '-', '_', '.'], "").as_str() {
             "h264" | "mp4" | "avc" | "m4v" => Format::H264,
@@ -254,6 +260,7 @@ pub enum H264Pass {
     #[default]
     Single,
     First,
+    #[cfg(feature = "patent-codecs")]
     Second(craft_video::h264::PassStats),
 }
 
@@ -526,8 +533,17 @@ impl ExportSettings {
         Ok(())
     }
 
+    /// Check the effective codecs before creating an output or enqueueing the job.
+    pub fn validate_codecs(&self) -> Result<()> {
+        if self.format.codec_disabled() || !cfg!(feature = "patent-codecs") && self.has_audio() && self.audio_codec() == AudioCodec::Aac {
+            return Err(ExportError::Unsupported("codec not available in this build".into()));
+        }
+        Ok(())
+    }
+
     /// Reject settings the encoders cannot honour.
     pub fn validate(&self) -> Result<()> {
+        self.validate_codecs()?;
         if let Some(range) = self.range {
             validate_range(range)?;
         }

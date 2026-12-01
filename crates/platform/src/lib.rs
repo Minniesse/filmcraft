@@ -31,26 +31,34 @@
 // Used by the Windows (and, for `biplanar`, Linux) decoders; compiled everywhere so their tests run
 // on every system.
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+#[cfg(any(feature = "patent-codecs", target_os = "windows"))]
 mod annexb;
 #[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(dead_code))]
+#[cfg(any(feature = "patent-codecs", target_os = "windows"))]
 mod biplanar;
 pub mod cursor;
 #[cfg(target_os = "macos")]
+#[cfg(feature = "patent-codecs")]
 pub mod hardware_encode;
 pub mod hybrid;
 #[cfg(target_os = "windows")]
 pub mod media_foundation;
 #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
+#[cfg(feature = "patent-codecs")]
 pub mod nvdec;
 #[cfg(any(target_os = "windows", all(target_os = "linux", target_pointer_width = "64")))]
+#[cfg(feature = "patent-codecs")]
 pub mod nvenc;
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg(feature = "patent-codecs")]
 pub mod vaapi;
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
+#[cfg(feature = "patent-codecs")]
 pub mod videotoolbox;
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
+#[cfg(feature = "patent-codecs")]
 pub mod videotoolbox_encode;
 
 pub use hybrid::HybridDecoder;
@@ -67,6 +75,7 @@ pub enum Availability {
 /// Register the platform's hardware video decoders (call once at startup; repeated calls are
 /// harmless). Streams they do not take, and every stream while hardware decoding is Off, keep
 /// using FilmCraft's own decoders.
+#[cfg(feature = "patent-codecs")]
 pub fn register() -> Availability {
     #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
     filmcraft_export::register_encoder(nvenc::export::factory);
@@ -139,6 +148,7 @@ pub fn register() -> Availability {
 }
 
 /// Whether [`register`] has put a hardware decoder factory in front of our decoders.
+#[cfg(feature = "patent-codecs")]
 pub fn registered() -> bool {
     #[cfg(target_os = "macos")]
     {
@@ -164,6 +174,7 @@ pub fn registered() -> bool {
 
 /// Whether this system's hardware decoder takes the stream of `entry` (whatever the Hardware
 /// decoding setting says): diagnostics and tests.
+#[cfg(feature = "patent-codecs")]
 pub fn hardware_decoder_for(entry: &filmcraft_isobmff::SampleEntry) -> bool {
     #[cfg(target_os = "macos")]
     {
@@ -193,6 +204,7 @@ pub fn hardware_decoder_for(entry: &filmcraft_isobmff::SampleEntry) -> bool {
 /// The VideoToolbox factory: a [`HybridDecoder`] around [`videotoolbox::VtDecoder`] for `avcC` /
 /// `hvcC` streams VideoToolbox can decode in hardware, `None` otherwise.
 #[cfg(target_os = "macos")]
+#[cfg(feature = "patent-codecs")]
 pub fn videotoolbox_factory(entry: &filmcraft_isobmff::SampleEntry) -> Option<filmcraft_codecs::Result<Box<dyn filmcraft_codecs::VideoDecoder>>> {
     if !filmcraft_codecs::hw::hardware_decoding() {
         return None;
@@ -213,6 +225,9 @@ pub fn videotoolbox_factory(entry: &filmcraft_isobmff::SampleEntry) -> Option<fi
 /// system's GPU, `None` otherwise.
 #[cfg(target_os = "windows")]
 pub fn media_foundation_factory(entry: &filmcraft_isobmff::SampleEntry) -> Option<filmcraft_codecs::Result<Box<dyn filmcraft_codecs::VideoDecoder>>> {
+    if !cfg!(feature = "patent-codecs") && !matches!(&entry.codec, filmcraft_isobmff::CodecConfig::Vp9(_) | filmcraft_isobmff::CodecConfig::Av1(_)) {
+        return None;
+    }
     if !filmcraft_codecs::hw::hardware_decoding() {
         return None;
     }
@@ -231,6 +246,7 @@ pub fn media_foundation_factory(entry: &filmcraft_isobmff::SampleEntry) -> Optio
 /// streams this system's VA-API driver decodes, `None` otherwise (other codecs keep the software
 /// decoders).
 #[cfg(target_os = "linux")]
+#[cfg(feature = "patent-codecs")]
 pub fn vaapi_factory(entry: &filmcraft_isobmff::SampleEntry) -> Option<filmcraft_codecs::Result<Box<dyn filmcraft_codecs::VideoDecoder>>> {
     if !filmcraft_codecs::hw::hardware_decoding() {
         return None;
@@ -249,6 +265,7 @@ pub fn vaapi_factory(entry: &filmcraft_isobmff::SampleEntry) -> Option<filmcraft
 /// The NVDEC factory: a [`HybridDecoder`] around [`nvdec::NvDecoder`] for H.264 and HEVC streams
 /// this system's NVIDIA GPU decodes, `None` otherwise (VA-API and the software decoders keep those).
 #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
+#[cfg(feature = "patent-codecs")]
 pub fn nvdec_factory(entry: &filmcraft_isobmff::SampleEntry) -> Option<filmcraft_codecs::Result<Box<dyn filmcraft_codecs::VideoDecoder>>> {
     if !filmcraft_codecs::hw::hardware_decoding() {
         return None;
@@ -265,4 +282,32 @@ pub fn nvdec_factory(entry: &filmcraft_isobmff::SampleEntry) -> Option<filmcraft
             None
         }
     }
+}
+
+#[cfg(not(feature = "patent-codecs"))]
+pub fn register() -> Availability {
+    #[cfg(target_os = "windows")]
+    {
+        filmcraft_codecs::register_video_decoder(media_foundation_factory);
+        filmcraft_codecs::hw::set_hw_backend("Media Foundation");
+        Availability::Available("Media Foundation")
+    }
+    #[cfg(not(target_os = "windows"))]
+    Availability::Unavailable("codec not available in this build")
+}
+
+#[cfg(not(feature = "patent-codecs"))]
+pub fn registered() -> bool {
+    #[cfg(target_os = "windows")]
+    return filmcraft_codecs::video_decoder_registered(media_foundation_factory);
+    #[cfg(not(target_os = "windows"))]
+    false
+}
+
+#[cfg(not(feature = "patent-codecs"))]
+pub fn hardware_decoder_for(_entry: &filmcraft_isobmff::SampleEntry) -> bool {
+    #[cfg(target_os = "windows")]
+    return media_foundation::stream_info(_entry).is_some_and(|info| media_foundation::MfDecoder::new(info).is_ok());
+    #[cfg(not(target_os = "windows"))]
+    false
 }

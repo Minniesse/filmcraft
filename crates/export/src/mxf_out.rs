@@ -2,12 +2,16 @@
 //! OP-Atom (Avid style: the picture in `path`, one mono PCM file per audio channel next to it,
 //! `<stem>_A1.mxf`, `<stem>_A2.mxf`, …), written with [`craft_media::mxf::MxfWriter`].
 
+#[cfg(feature = "patent-codecs")]
+use crate::{ColorSignal, H264Profile};
+#[cfg(feature = "patent-codecs")]
+use craft_media::mxf::ColorSpace;
 use craft_media::mxf::{
-    CodedKind, ColorSpace, FrameInfo, MxfWriter, PackageIds, Pattern, PictureCoding, PictureDesc, Rational, SoundDesc, StartTimecode, Timestamp, WriterConfig,
+    CodedKind, FrameInfo, MxfWriter, PackageIds, Pattern, PictureCoding, PictureDesc, Rational, SoundDesc, StartTimecode, Timestamp, WriterConfig,
 };
 use filmcraft_time::FrameRate;
 
-use crate::{ColorSignal, EncodedPacket, ExportError, ExportSettings, Format, H264Profile, Out, Result};
+use crate::{EncodedPacket, ExportError, ExportSettings, Format, Out, Result};
 
 /// The identification set FilmCraft's MXF files carry (company, product, version).
 fn named(cfg: &mut WriterConfig) {
@@ -36,8 +40,10 @@ fn io(e: std::io::Error) -> ExportError {
 }
 
 /// The picture essence description for an export (codec from the MXF video codec setting).
-fn picture(settings: &ExportSettings, w: u32, h: u32) -> PictureDesc {
+#[cfg(feature = "patent-codecs")]
+fn picture(settings: &ExportSettings, w: u32, h: u32) -> Result<PictureDesc> {
     let coding = match settings.video_format() {
+        #[cfg(feature = "patent-codecs")]
         Format::ProRes => {
             use craft_video::prores::Profile;
             PictureCoding::ProRes {
@@ -76,9 +82,15 @@ fn picture(settings: &ExportSettings, w: u32, h: u32) -> PictureDesc {
         let g = gcd(a, b);
         d.aspect = Rational::new((a / g) as i32, (b / g) as i32);
     }
-    d
+    Ok(d)
 }
 
+#[cfg(not(feature = "patent-codecs"))]
+fn picture(_: &ExportSettings, _: u32, _: u32) -> Result<PictureDesc> {
+    Err(ExportError::Unsupported("codec not available in this build".into()))
+}
+
+#[cfg(feature = "patent-codecs")]
 fn gcd(a: u64, b: u64) -> u64 {
     if b == 0 { a.max(1) } else { gcd(b, a % b) }
 }
@@ -123,7 +135,7 @@ impl MxfMux {
         let bits = u32::from(settings.audio.sample_format().bits());
         let mut cfg = WriterConfig::new(if atom { Pattern::OpAtom } else { Pattern::Op1a }, rate, ids.clone());
         named(&mut cfg);
-        cfg.picture = Some(picture(settings, s.width, s.height));
+        cfg.picture = Some(picture(settings, s.width, s.height)?);
         cfg.modified = Timestamp::from_unix((now / 1_000_000_000) as i64);
         cfg.timecode = Some(StartTimecode { frames: s.timecode.0, rate, drop_frame: s.timecode.1 && s.rate.supports_drop_frame() });
         if !atom && let Some((sr, ch)) = s.audio {

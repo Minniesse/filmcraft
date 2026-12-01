@@ -522,6 +522,7 @@ impl Exporter {
             return self.step_batch(sources, progress);
         }
         self.ahead = None;
+        #[cfg(feature = "patent-codecs")]
         if self.first_pass {
             // end of the analysis pass: encode for real with its statistics
             let _ = self.venc.flush()?;

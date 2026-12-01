@@ -43,6 +43,7 @@ pub struct MxfSource {
     /// Why the video cannot be decoded (no decoder for the coding).
     unsupported: Option<String>,
     /// MPEG-2: the first sequence header (primes decoders that start without one).
+    #[cfg(feature = "patent-codecs")]
     mpeg2_header: Vec<u8>,
     /// Sound tracks combined into one stream: (track, first stored sample frame).
     atracks: Vec<(usize, u64)>,
@@ -55,6 +56,7 @@ pub struct MxfSource {
 /// never reorder for the streams written by AVC encoders we have seen, so they keep stored order).
 ///
 /// `heads` is consumed one access unit at a time, so a long stream need not hold every head at once.
+#[cfg(feature = "patent-codecs")]
 pub fn avc_presentation_order<H: AsRef<[u8]>>(heads: impl IntoIterator<Item = H>) -> Option<Vec<i64>> {
     use craft_video::h264::decode::params::{Pps, Sps};
     use craft_video::h264::decode::slice::{NalHeader, SliceHeader};
@@ -189,6 +191,7 @@ fn start_frames(tc: &Timecode, rate: FrameRate) -> i64 {
 
 /// [`avc_presentation_order`] over the first `cap` bytes of every picture, read lazily one at a
 /// time. A failed read is an error; `Ok(None)` means only that a slice header was unreadable.
+#[cfg(feature = "patent-codecs")]
 fn avc_order_from_samples(r: &dyn filmcraft_media::ByteReader, samples: &[craft_media::mxf::Sample], cap: usize) -> crate::Result<Option<Vec<i64>>> {
     let mut failed = None;
     let heads = samples.iter().map_while(|s| match filmcraft_media::reader::read_range(r, s.offset, (s.size as usize).min(cap)) {
@@ -208,7 +211,9 @@ fn avc_order_from_samples(r: &dyn filmcraft_media::ByteReader, samples: &[craft_
 /// Bytes read from the front of every picture to find its slice header when the index has no
 /// temporal offsets (`avc_presentation_order`), and the longer read for pictures where that is
 /// not enough.
+#[cfg(feature = "patent-codecs")]
 const AVC_ORDER_HEAD: usize = 2 << 10;
+#[cfg(feature = "patent-codecs")]
 const AVC_ORDER_HEAD_MAX: usize = 16 << 10;
 
 impl MxfSource {
@@ -223,6 +228,11 @@ impl MxfSource {
             craft_media::mxf::Error::Unsupported(s) => CodecError::Unsupported(format!("MXF: {s}")),
             other => CodecError::Container(other.to_string()),
         })?;
+        if !cfg!(feature = "patent-codecs")
+            && file.tracks.iter().any(|t| matches!(t.codec, Codec::Avc { .. } | Codec::ProRes { .. } | Codec::Vc3 | Codec::Mpeg2))
+        {
+            return Err(CodecError::disabled());
+        }
         for w in &file.warnings {
             log::warn!("{name}: {w}");
         }
@@ -242,12 +252,14 @@ impl MxfSource {
         let mut unsupported = None;
         let (mut vpts, mut vorder, mut vfirst, mut vcount) = (Vec::new(), Vec::new(), 0, 0);
         let mut explicit_color = None;
+        #[cfg(feature = "patent-codecs")]
         let mut mpeg2_header = Vec::new();
         if let Some(vi) = vtrack {
             let t = &file.tracks[vi];
             let p = t.picture.clone().unwrap_or_default();
             vpts = t.samples.iter().map(|s| s.pts).collect();
             vorder = t.display_order.clone();
+            #[cfg(feature = "patent-codecs")]
             if t.needs_reorder && matches!(t.codec, Codec::Avc { .. }) {
                 // Only the slice headers are needed. The first picture of a stream has its
                 // parameter sets and SEI in front of the slice, so read a short head of every
@@ -273,14 +285,18 @@ impl MxfSource {
             vcount = t.duration.map_or(avail, |d| d.min(avail)).max(0);
             let rate = if t.edit_rate.is_valid() { FrameRate::new(t.edit_rate.num as i64, t.edit_rate.den as i64) } else { FrameRate::FPS_25 };
             // MPEG-2 (D-10 / IMX, XDCAM): the sequence header of the first picture
+            #[cfg(feature = "patent-codecs")]
             let mpeg = (t.codec == Codec::Mpeg2)
                 .then(|| file.read_sample(&bytes, vi, 0).ok())
                 .flatten()
                 .and_then(|s| Some((craft_video::mpeg2::probe(&s)?, craft_video::mpeg2::scan_access_unit(&s), crate::video::mpeg2_sequence_header(&s)?)));
+            #[cfg(feature = "patent-codecs")]
             let (w, h) = match &mpeg {
                 Some((info, _, _)) => (info.width, info.height),
                 None => (p.frame_width(), p.frame_height()),
             };
+            #[cfg(not(feature = "patent-codecs"))]
+            let (w, h) = (p.frame_width(), p.frame_height());
             let par = if p.aspect_ratio.is_valid() && w > 0 && h > 0 {
                 let n = p.aspect_ratio.num as u64 * h as u64;
                 let d = p.aspect_ratio.den as u64 * w as u64;
@@ -290,6 +306,7 @@ impl MxfSource {
                 (1, 1)
             };
             let codec = match t.codec {
+                #[cfg(feature = "patent-codecs")]
                 Codec::Vc3 => file
                     .read_sample(&bytes, vi, 0)
                     .ok()
@@ -298,6 +315,7 @@ impl MxfSource {
                     .unwrap_or_else(|| "DNxHD/DNxHR".into()),
                 Codec::ProRes { profile } => prores_name(profile).into(),
                 c @ Codec::Avc { .. } => c.name().into(),
+                #[cfg(feature = "patent-codecs")]
                 Codec::Mpeg2 if mpeg.is_some() => mpeg.as_ref().map(|m| m.0.codec_name()).unwrap_or_default(),
                 other => {
                     let why = format!("{} video in MXF (FilmCraft has no {} decoder)", other.name(), other.name());
@@ -311,8 +329,9 @@ impl MxfSource {
                 (1, 1) => "4:4:4",
                 _ => "",
             };
-            let mut pixel_format = if p.component_depth > 0 && !chroma.is_empty() { format!("YUV {chroma} {}-bit", p.component_depth) } else { String::new() };
-            if let Some((info, au, header)) = &mpeg {
+            let pixel_format = if p.component_depth > 0 && !chroma.is_empty() { format!("YUV {chroma} {}-bit", p.component_depth) } else { String::new() };
+            #[cfg(feature = "patent-codecs")]
+            let pixel_format = if let Some((info, au, header)) = &mpeg {
                 let fo = au.pictures.first().and_then(|(ph, pce)| {
                     let pce = pce.as_ref()?;
                     let _ = ph;
@@ -322,9 +341,11 @@ impl MxfSource {
                         craft_video::mpeg2::FieldOrder::TopFirst
                     })
                 });
-                pixel_format = crate::video::mpeg2_pixel_format(info, fo);
                 mpeg2_header = header.clone();
-            }
+                crate::video::mpeg2_pixel_format(info, fo)
+            } else {
+                pixel_format
+            };
             let mut color = filmcraft_color::ColorInfo { matrix: filmcraft_frame::default_matrix(w, h), ..filmcraft_color::ColorInfo::REC709 };
             if p.full_range() {
                 color.range = filmcraft_color::Range::Full;
@@ -407,6 +428,7 @@ impl MxfSource {
             vcount,
             video: GopCache::new(explicit_color),
             unsupported,
+            #[cfg(feature = "patent-codecs")]
             mpeg2_header,
             atracks: combined,
             aframes,
@@ -458,7 +480,9 @@ impl VideoSamples for MxfVideo<'_> {
         let v = self.src.info.video.as_ref().ok_or_else(|| CodecError::Unsupported("no video track".into()))?;
         let (w, h) = (v.width.min(u16::MAX as u32) as u16, v.height.min(u16::MAX as u32) as u16);
         match t.codec {
+            #[cfg(feature = "patent-codecs")]
             Codec::Avc { .. } => Ok(Box::new(crate::video::H264Decoder::annexb())),
+            #[cfg(feature = "patent-codecs")]
             Codec::Mpeg2 => Ok(Box::new(crate::video::Mpeg2Decoder::new(self.src.mpeg2_header.clone()))),
             Codec::Vc3 => make_video_decoder(&SampleEntry::dnx(FourCc(*b"AVdh"), w, h)),
             Codec::ProRes { profile } => make_video_decoder(&SampleEntry::prores(prores_fourcc(profile), w, h)),

@@ -261,6 +261,9 @@ impl AviSource {
         if let Some(vs) = vstream.and_then(|i| file.streams.get(i)) {
             let b = vs.video.clone().unwrap_or_default();
             let (codec, label) = video_codec(&b);
+            if !cfg!(feature = "patent-codecs") && matches!(codec, VCodec::H264 | VCodec::Hevc) {
+                return Err(CodecError::disabled());
+            }
             rate = FrameRate::new(i64::from(vs.rate), i64::from(vs.scale));
             bottom_up = b.height > 0;
             let (w, h) = (b.width.unsigned_abs(), b.height.unsigned_abs());
@@ -282,6 +285,7 @@ impl AviSource {
             // presentation order comes from the pictures' order counts. A first look at the start
             // of the stream decides whether it reorders at all (reading every frame's header is the
             // cost of a reordering stream only).
+            #[cfg(feature = "patent-codecs")]
             if codec == VCodec::H264
                 && let Some(si) = vstream
             {
@@ -349,6 +353,11 @@ impl AviSource {
             w.sample_rate = sample_rate;
             w.channels = u16::try_from(channels).unwrap_or(u16::MAX);
             let (codec, label) = audio_codec(&w);
+            if !cfg!(feature = "patent-codecs")
+                && matches!(codec, ACodec::Framed { ts: craft_media::mpegts::Codec::Ac3 | craft_media::mpegts::Codec::Eac3, .. })
+            {
+                return Err(CodecError::disabled());
+            }
             let (mut sample_rate, mut channels) = (sample_rate, channels);
             let (pieces, first, starts) = match &codec {
                 ACodec::Pcm(cfg) => {
@@ -513,8 +522,12 @@ impl VideoSamples for AviVideo<'_> {
         let (w, h) = (v.width.min(u32::from(u16::MAX)) as u16, v.height.min(u32::from(u16::MAX)) as u16);
         match &self.src.vcodec {
             VCodec::Jpeg => make_video_decoder(&SampleEntry::jpeg(w, h)),
+            #[cfg(feature = "patent-codecs")]
             VCodec::H264 => Ok(Box::new(crate::video::H264Decoder::annexb())),
+            #[cfg(feature = "patent-codecs")]
             VCodec::Hevc => Ok(Box::new(crate::video::HevcDecoder::annexb())),
+            #[cfg(not(feature = "patent-codecs"))]
+            VCodec::H264 | VCodec::Hevc => Err(CodecError::disabled()),
             VCodec::Raw(f) => Ok(Box::new(RawVideoDecoder::new(*f, v.width, v.height, self.src.bottom_up)?)),
             VCodec::Unsupported(name) => Err(CodecError::Unsupported(format!("no decoder for {name} video"))),
         }
