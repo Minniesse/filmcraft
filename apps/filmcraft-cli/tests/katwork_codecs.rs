@@ -38,6 +38,59 @@ fn allowed_video(dir: &Path) -> PathBuf {
     fixture(dir, "คลิป ทดสอบ.webm", &["-c:v", "libvpx-vp9", "-c:a", "libopus"], false)
 }
 
+fn run_commands(commands: impl IntoIterator<Item = Value>) -> Vec<Value> {
+    let mut child = cli().args(["--keep-going", "run", "-"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    for command in commands {
+        writeln!(stdin, "{command}").unwrap();
+    }
+    drop(stdin);
+    let output = child.wait_with_output().unwrap();
+    let text = String::from_utf8(output.stdout).unwrap();
+    text.lines().map(|line| serde_json::from_str(line).unwrap()).collect()
+}
+
+#[test]
+fn refused_replace_import_preserves_project_and_undo() {
+    let dir = tempfile::tempdir().unwrap();
+    let aac = fixture(dir.path(), "เสียง ที่ปฏิเสธ.m4a", &["-c:a", "aac"], true);
+    let accepted = allowed_video(dir.path());
+    let replies = run_commands([
+        json!({"id":"file.newBin","params":{"name":"Unsaved Bin"}}),
+        json!({"id":"project.inspect"}),
+        json!({"id":"history.list"}),
+        json!({"id":"file.import","params":{"paths":[aac],"replace":true}}),
+        json!({"id":"file.import","params":{"paths":[accepted,aac],"replace":true}}),
+        json!({"id":"project.inspect"}),
+        json!({"id":"history.list"}),
+        json!({"id":"edit.undo"}),
+        json!({"id":"project.inspect"}),
+        json!({"id":"file.newBin","params":{"name":"Replaced Bin"}}),
+        json!({"id":"file.import","params":{"paths":[accepted],"replace":true}}),
+        json!({"id":"project.inspect"}),
+    ]);
+    let [_, before, history, refused, mixed_refused, after, after_history, undone, empty, _, replaced, project] = replies.as_slice() else {
+        panic!("unexpected replies: {replies:?}");
+    };
+    let before = &before["result"];
+    assert_eq!(before["dirty"], true);
+    assert_eq!(before["root"]["children"][0]["name"], "Unsaved Bin");
+    assert_eq!(history["result"]["undo"], json!(["New Bin"]));
+    for reply in [refused, mixed_refused] {
+        assert_eq!(reply["ok"], false);
+        let error = reply["error"].as_str().unwrap();
+        assert!(error.contains(DISABLED) && error.contains("เสียง ที่ปฏิเสธ.m4a"), "{error}");
+    }
+    assert_eq!(&after["result"], before, "refused replacement changed the project");
+    assert_eq!(after_history["result"], history["result"], "refused replacement changed undo history");
+    assert_eq!(undone["result"]["undone"], "New Bin");
+    assert_eq!(empty["result"]["root"]["children"], json!([]));
+    assert_eq!(replaced["ok"], true, "{replaced}");
+    let children = project["result"]["root"]["children"].as_array().unwrap();
+    assert_eq!(children.len(), 1);
+    assert_eq!(children[0]["name"], "คลิป ทดสอบ.webm");
+}
+
 #[test]
 fn patent_codecs_are_refused_cleanly() {
     let dir = tempfile::tempdir().unwrap();
@@ -53,18 +106,10 @@ fn patent_codecs_are_refused_cleanly() {
     ];
     let misnamed = work.join("คลิป เปลี่ยนนามสกุล.webm");
     std::fs::copy(&cases[0], &misnamed).unwrap();
-    let mut child = cli().args(["--keep-going", "run", "-"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
     let accepted = allowed_video(work);
     let paths: Vec<_> = cases.iter().chain([&misnamed, &accepted]).collect();
-    let mut stdin = child.stdin.take().unwrap();
-    for path in &paths {
-        writeln!(stdin, "{}", json!({"id":"file.import","params":{"paths":[path]}})).unwrap();
-    }
-    drop(stdin);
-    let output = child.wait_with_output().unwrap();
-    let text = String::from_utf8(output.stdout).unwrap();
-    let results: Vec<Value> = text.lines().map(|line| serde_json::from_str(line).unwrap()).collect();
-    assert_eq!(results.len(), paths.len(), "{text}");
+    let results = run_commands(paths.iter().map(|path| json!({"id":"file.import","params":{"paths":[path]}})));
+    assert_eq!(results.len(), paths.len());
     for (path, reply) in paths.iter().zip(&results).take(paths.len() - 1) {
         assert_eq!(reply["ok"], false, "{path:?}: {reply}");
         let errors = reply["error"].as_str().expect("error message");
@@ -89,11 +134,41 @@ fn royalty_free_codecs_still_work() {
     let pcm = source.audio(0, 4800, 48_000).expect("decode ALAC");
     assert!(pcm.channels.iter().flatten().any(|sample| sample.abs() > 0.05));
 
-    for (format, magic) in [("wav", &b"RIFF"[..]), ("flac", &b"fLaC"[..])] {
+    let project = dir.path().join("ทดสอบ.fcproj");
+    let imported = good(cli().args(["--save-as", project.to_str().unwrap(), "exec", "file.import"]).arg(format!("paths={}", json!([video]))).output().unwrap());
+    let imported: Value = serde_json::from_slice(&imported.stdout).unwrap();
+    let item = imported["items"][0].as_u64().unwrap();
+    good(
+        cli()
+            .args(["--project", project.to_str().unwrap(), "--save", "exec", "file.newSequenceFromClip"])
+            .arg(format!("items={}", json!([item])))
+            .output()
+            .unwrap(),
+    );
+
+    let ffmpeg = filmcraft_testkit::oracle::ffmpeg().expect("FFmpeg is required to decode the exports");
+    for format in ["wav", "flac"] {
         let out = dir.path().join(format!("เสียง ส่งออก.{format}"));
-        good(cli().args(["--demo", "export", out.to_str().unwrap(), "--format", format, "--start", "0", "--end", "0.1"]).output().unwrap());
-        let bytes = std::fs::read(out).unwrap();
-        assert!(bytes.starts_with(magic) && bytes.len() > 44);
+        good(
+            cli()
+                .args(["--project", project.to_str().unwrap(), "export", out.to_str().unwrap(), "--format", format, "--start", "0", "--end", "0.12"])
+                .output()
+                .unwrap(),
+        );
+        let decoded =
+            good(Command::new(&ffmpeg).args(["-v", "error", "-i"]).arg(&out).args(["-ar", "48000", "-ac", "1", "-f", "s16le", "pipe:1"]).output().unwrap());
+        let samples: Vec<_> = decoded.stdout.chunks_exact(2).map(|s| f64::from(i16::from_le_bytes([s[0], s[1]]))).collect();
+        assert_eq!(samples.len(), 5760, "{format}: exported sample count");
+        let tone_energy = |hz: f64| {
+            let step = std::f64::consts::TAU * hz / 48_000.0;
+            let (sin, cos) = samples.iter().enumerate().fold((0.0, 0.0), |(sin, cos), (i, sample)| {
+                let (s, c) = (i as f64 * step).sin_cos();
+                (sin + sample * s, cos + sample * c)
+            });
+            sin.hypot(cos)
+        };
+        let signal = tone_energy(440.0);
+        assert!(signal > 500.0 * samples.len() as f64 && signal > 10.0 * tone_energy(880.0), "{format}: expected the 440 Hz fixture tone");
     }
 }
 

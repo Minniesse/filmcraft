@@ -67,9 +67,12 @@ pub enum CodecError {
 
 pub type Result<T> = std::result::Result<T, CodecError>;
 
+/// Diagnostic for a codec omitted by the reduced profile.
+pub const DISABLED_CODEC: &str = "codec not available in this build";
+
 impl CodecError {
     pub(crate) fn disabled() -> Self {
-        Self::Unsupported("codec not available in this build".into())
+        Self::Unsupported(DISABLED_CODEC.into())
     }
 }
 

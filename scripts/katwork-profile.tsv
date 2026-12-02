@@ -24,3 +24,11 @@ filmcraft-web wasm32 - craft-audio/aac-decode present
 filmcraft-web wasm32 - craft-audio/aac-encode present
 filmcraft-web wasm32 - craft-audio/ac3-decode present
 filmcraft-web wasm32 - symphonia/aac present
+filmcraft-cli native - craft-video/hevc-encode absent
+filmcraft-cli native - craft-audio/ac3-encode absent
+filmcraft-cli native - craft-audio/eac3-encode absent
+filmcraft-cli native - craft-heif/decode absent
+filmcraft-web wasm32 - craft-video/hevc-encode absent
+filmcraft-web wasm32 - craft-audio/ac3-encode absent
+filmcraft-web wasm32 - craft-audio/eac3-encode absent
+filmcraft-web wasm32 - craft-heif/decode absent
