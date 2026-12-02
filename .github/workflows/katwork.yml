@@ -24,7 +24,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: rustup toolchain install 1.97.1 --profile minimal --target wasm32-unknown-unknown
-      - run: bash scripts/katwork-profile.sh
+      - run: |
+          bash scripts/test-katwork-profile.sh
+          bash scripts/katwork-profile.sh
       - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg
       - name: Exercise the codec gate
         run: |
