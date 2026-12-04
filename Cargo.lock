@@ -1518,7 +1518,7 @@ dependencies = [
 [[package]]
 name = "craft-jpeg"
 version = "0.1.0"
-source = "git+https://github.com/Minniesse/craft-libs?rev=5a0c5a70a98944aa389a77a4e15a9cdbfa7a35ff#5a0c5a70a98944aa389a77a4e15a9cdbfa7a35ff"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
 dependencies = [
  "thiserror 2.0.21",
 ]
@@ -1613,7 +1613,7 @@ dependencies = [
 [[package]]
 name = "craft-png"
 version = "0.1.0"
-source = "git+https://github.com/Minniesse/craft-libs?rev=5a0c5a70a98944aa389a77a4e15a9cdbfa7a35ff#5a0c5a70a98944aa389a77a4e15a9cdbfa7a35ff"
+source = "git+https://github.com/Minniesse/craft-libs?rev=0ac0a51971ca11537b4aa1ab44b17c8587e928b3#0ac0a51971ca11537b4aa1ab44b17c8587e928b3"
 dependencies = [
  "png",
  "thiserror 2.0.21",
