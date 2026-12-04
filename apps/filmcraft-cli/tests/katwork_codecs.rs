@@ -190,3 +190,42 @@ fn export_formats_leave_out_patent_codecs() {
         assert!(!out.exists());
     }
 }
+
+#[test]
+fn a_vorbis_import_wins_over_raw_codec_signatures() {
+    // The tone and prefixes reproduce the Craft Libraries reduced-reader regression fixtures.
+    let tone = include_bytes!("fixtures/katwork-tone.ogg");
+    let dir = tempfile::tempdir().unwrap();
+    let mut failures = Vec::new();
+    for (name, prefix) in
+        [("เสียง Vorbis Dolby.ogg", [0x0b, 0x77, 0, 0, 0, 0x40, 0x40, 0]), ("เสียง Vorbis ADTS.ogg", [0xff, 0xf1, 0x50, 0x80, 0x06, 0x1f, 0xfc, 0])]
+    {
+        let bytes = [&prefix[..], tone].concat();
+        let file = dir.path().join(name);
+        std::fs::write(&file, &bytes).unwrap();
+        let replies = run_commands([json!({"id":"file.import","params":{"paths":[file]}})]);
+        if !matches!(replies.as_slice(), [reply] if reply["ok"] == true && reply["result"]["items"].as_array().is_some_and(|items| items.len() == 1)) {
+            failures.push(format!("{name}: import returned {replies:?}"));
+        }
+        match filmcraft_codecs::open_bytes(name, bytes.into()) {
+            Ok(source) => {
+                let pcm = source.audio(0, 4096, 48_000).expect("decode Vorbis");
+                assert!(pcm.channels.iter().flatten().any(|sample| sample.abs() > 0.01));
+            }
+            Err(error) => failures.push(format!("{name}: byte import returned {error}")),
+        }
+        let malformed = filmcraft_codecs::open_bytes(name, prefix[..].into());
+        if matches!(malformed, Err(ref error) if error.to_string().contains(DISABLED)) {
+            failures.push(format!("{name}: an incomplete frame was called a disabled codec"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn the_default_export_uses_an_available_codec() {
+    use filmcraft_export::{ExportSettings, Format};
+
+    assert!(!Format::default().codec_disabled(), "the default format is disabled");
+    assert_eq!(ExportSettings::default().format, Format::default());
+}
