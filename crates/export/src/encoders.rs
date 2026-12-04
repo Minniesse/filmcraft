@@ -1,10 +1,19 @@
+#[cfg(feature = "patent-codecs")]
 use super::convert::{
     Matrix, Planes444, covers, rgba_to_yuv420_8, rgba_to_yuv420_10, rgba_to_yuv422_10, rgbf_to_yuv420_8, rgbf_to_yuv420_10, rgbf_to_yuv422_10, to_yuv444_10,
 };
-use super::format::{ColorSignal, DEFAULT_CRF, ExportSettings, Format, H264Pass};
-use super::registry::{AudioEncoder, EncodedPacket, EncoderFrame, PrepareAhead, VideoEncoder};
+#[cfg(feature = "patent-codecs")]
+use super::format::{ColorSignal, DEFAULT_CRF, H264Pass};
+use super::format::{ExportSettings, Format};
+#[cfg(feature = "patent-codecs")]
+use super::registry::PrepareAhead;
+use super::registry::{AudioEncoder, EncodedPacket, EncoderFrame, VideoEncoder};
+#[cfg(feature = "patent-codecs")]
 use super::stats::{Stage, timed};
-use super::{BitrateMode, ExportError, FrameRate, H264Profile, Result, SampleEntry, SampleFormat};
+#[cfg(feature = "patent-codecs")]
+use super::{BitrateMode, H264Profile};
+use super::{ExportError, FrameRate, Result, SampleEntry, SampleFormat};
+#[cfg(feature = "patent-codecs")]
 use std::sync::{Arc, Mutex, PoisonError};
 
 #[path = "mjpeg.rs"]
@@ -38,12 +47,14 @@ pub(crate) fn mjpeg_factory(format: Format, w: u32, h: u32, rate: FrameRate, s: 
 }
 
 /// AAC-LC (our encoder), 320 kbps stereo by default.
+#[cfg(feature = "patent-codecs")]
 struct AacEncoder {
     enc: craft_audio::aac::Encoder,
     rate: u32,
     channels: u32,
 }
 
+#[cfg(feature = "patent-codecs")]
 impl AudioEncoder for AacEncoder {
     fn sample_entry(&self) -> SampleEntry {
         SampleEntry::aac(self.enc.audio_specific_config(), self.channels, self.rate)
@@ -115,6 +126,7 @@ impl AudioEncoder for FlacAudio {
     }
 }
 
+#[cfg(feature = "patent-codecs")]
 pub(crate) fn aac_factory(_format: Format, sample_rate: u32, channels: u32, s: &ExportSettings) -> Option<Result<Box<dyn AudioEncoder>>> {
     // AAC caps a frame at 6144 bits per channel (ISO/IEC 14496-3 §4.5.3.2): 6 bits per sample, so
     // 264.6 kbps for stereo at 22.05 kHz; a higher setting is capped instead of refused
@@ -128,6 +140,7 @@ pub(crate) fn aac_factory(_format: Format, sample_rate: u32, channels: u32, s: &
 }
 
 /// ProRes 422 encoder (HQ unless the settings pick another flavour): sRGB/709 RGBA8 → 10-bit limited-range BT.709 4:2:2.
+#[cfg(feature = "patent-codecs")]
 struct ProResEncoder {
     enc: craft_video::prores::Encoder,
     profile: craft_video::prores::Profile,
@@ -139,6 +152,7 @@ struct ProResEncoder {
     signal: ColorSignal,
 }
 
+#[cfg(feature = "patent-codecs")]
 impl VideoEncoder for ProResEncoder {
     fn sample_entry(&self) -> SampleEntry {
         let mut e = SampleEntry::prores(filmcraft_isobmff::FourCc(self.profile.fourcc()), self.w as u16, self.h as u16);
@@ -172,6 +186,7 @@ impl VideoEncoder for ProResEncoder {
 }
 
 /// The ProRes profile named by [`ExportSettings::prores_profile`].
+#[cfg(feature = "patent-codecs")]
 pub fn prores_profile(name: &str) -> craft_video::prores::Profile {
     use craft_video::prores::Profile;
     match name.to_ascii_lowercase().as_str() {
@@ -184,6 +199,7 @@ pub fn prores_profile(name: &str) -> craft_video::prores::Profile {
     }
 }
 
+#[cfg(feature = "patent-codecs")]
 pub(crate) fn prores_factory(format: Format, w: u32, h: u32, rate: FrameRate, s: &ExportSettings) -> Option<Result<Box<dyn VideoEncoder>>> {
     (format == Format::ProRes).then(|| {
         let profile = prores_profile(&s.prores_profile);
@@ -199,6 +215,7 @@ pub(crate) fn prores_factory(format: Format, w: u32, h: u32, rate: FrameRate, s:
 }
 
 /// The DNxHR profile named by [`ExportSettings::dnx_profile`].
+#[cfg(feature = "patent-codecs")]
 pub fn dnx_profile(name: &str) -> craft_video::dnx::Profile {
     use craft_video::dnx::Profile;
     match name.to_ascii_lowercase().as_str() {
@@ -211,6 +228,7 @@ pub fn dnx_profile(name: &str) -> craft_video::dnx::Profile {
 
 /// DNxHR encoder (RGBA8 or HDR floats → BT.709 / BT.2020 limited-range 4:2:2; 8-bit for
 /// LB/SQ/HQ, 10-bit for HQX).
+#[cfg(feature = "patent-codecs")]
 struct DnxEncoder {
     enc: craft_video::dnx::Encoder,
     w: u32,
@@ -219,6 +237,7 @@ struct DnxEncoder {
     signal: ColorSignal,
 }
 
+#[cfg(feature = "patent-codecs")]
 impl VideoEncoder for DnxEncoder {
     fn sample_entry(&self) -> SampleEntry {
         let mut e = SampleEntry::dnx(filmcraft_isobmff::FourCc(*b"AVdh"), self.w as u16, self.h as u16);
@@ -246,6 +265,7 @@ impl VideoEncoder for DnxEncoder {
     }
 }
 
+#[cfg(feature = "patent-codecs")]
 pub(crate) fn dnx_factory(format: Format, w: u32, h: u32, rate: FrameRate, s: &ExportSettings) -> Option<Result<Box<dyn VideoEncoder>>> {
     (format == Format::DnxHr).then(|| {
         let mut cfg = craft_video::dnx::EncoderConfig::new(dnx_profile(&s.dnx_profile), w, h);
@@ -258,6 +278,7 @@ pub(crate) fn dnx_factory(format: Format, w: u32, h: u32, rate: FrameRate, s: &E
 }
 
 /// The APV profile named by [`ExportSettings::apv_profile`].
+#[cfg(feature = "patent-codecs")]
 pub fn apv_profile(name: &str) -> craft_video::apv::Profile {
     use craft_video::apv::Profile;
     match name.to_ascii_lowercase().replace([' ', '_'], "-").trim_start_matches("apv-").trim_start_matches("apv") {
@@ -272,6 +293,7 @@ pub fn apv_profile(name: &str) -> craft_video::apv::Profile {
 }
 
 /// APV encoder (RFC 9924: 10/12-bit 4:2:2 or 4:4:4 intra).
+#[cfg(feature = "patent-codecs")]
 struct ApvEncoder {
     enc: craft_video::apv::Encoder,
     chroma: craft_video::apv::ChromaFormat,
@@ -284,6 +306,7 @@ struct ApvEncoder {
     cr422: Vec<u16>,
 }
 
+#[cfg(feature = "patent-codecs")]
 impl VideoEncoder for ApvEncoder {
     fn sample_entry(&self) -> SampleEntry {
         let apvc = filmcraft_isobmff::ApvConfig::parse(&self.enc.decoder_config_record()).unwrap_or_default();
@@ -342,6 +365,7 @@ impl VideoEncoder for ApvEncoder {
     }
 }
 
+#[cfg(feature = "patent-codecs")]
 pub(crate) fn apv_factory(format: Format, w: u32, h: u32, rate: FrameRate, s: &ExportSettings) -> Option<Result<Box<dyn VideoEncoder>>> {
     (format == Format::Apv).then(|| {
         let profile = apv_profile(&s.apv_profile);
@@ -357,6 +381,7 @@ pub(crate) fn apv_factory(format: Format, w: u32, h: u32, rate: FrameRate, s: &E
 
 /// H.264 (shared encoder): sRGB/709 RGBA8 → limited-range BT.709 4:2:0, 8-bit, or 10-bit for High 10
 /// (HDR frames from their float pixels), length-prefixed samples with the `avcC` in the sample entry.
+#[cfg(feature = "patent-codecs")]
 struct H264Encoder {
     enc: craft_video::h264::Encoder,
     w: u32,
@@ -375,9 +400,11 @@ struct H264Encoder {
     ready: Arc<Mutex<std::collections::HashMap<u64, Yuv420>>>,
 }
 
+#[cfg(feature = "patent-codecs")]
 type Yuv420 = (Vec<u8>, Vec<u8>, Vec<u8>);
 
 /// The encoder input of `f`: 8-bit limited-range 4:2:0 in the export's colour signal.
+#[cfg(feature = "patent-codecs")]
 fn h264_input(f: &EncoderFrame, signal: ColorSignal, y: &mut Vec<u8>, u: &mut Vec<u8>, v: &mut Vec<u8>) {
     match f.hdr {
         Some(rgb) => {
@@ -390,6 +417,7 @@ fn h264_input(f: &EncoderFrame, signal: ColorSignal, y: &mut Vec<u8>, u: &mut Ve
 
 /// The High 10 encoder input of `f`: 10-bit limited-range 4:2:0 in the export's colour signal
 /// (HDR frames from their float pixels).
+#[cfg(feature = "patent-codecs")]
 fn h264_input10(f: &EncoderFrame, signal: ColorSignal, y: &mut Vec<u16>, u: &mut Vec<u16>, v: &mut Vec<u16>) -> Result<()> {
     let (w, h) = (f.width as usize, f.height as usize);
     match f.hdr {
@@ -401,6 +429,7 @@ fn h264_input10(f: &EncoderFrame, signal: ColorSignal, y: &mut Vec<u16>, u: &mut
     }
 }
 
+#[cfg(feature = "patent-codecs")]
 impl H264Encoder {
     fn deep(&self) -> bool {
         self.enc.config().bit_depth > 8
@@ -422,6 +451,7 @@ impl H264Encoder {
     }
 }
 
+#[cfg(feature = "patent-codecs")]
 impl VideoEncoder for H264Encoder {
     fn sample_entry(&self) -> SampleEntry {
         let cfg = filmcraft_isobmff::AvcConfig::parse(&self.enc.avcc()).unwrap_or_else(|_| {
@@ -490,10 +520,12 @@ impl VideoEncoder for H264Encoder {
 /// Slices per H.264 picture: one per four macroblock rows. The encoder's default follows the core
 /// count, which would make the stream (and every decoded picture) depend on the machine; this is
 /// what it picks on a machine with enough cores.
+#[cfg(feature = "patent-codecs")]
 pub(crate) fn h264_slices(height: u32) -> usize {
     (height.div_ceil(16) as usize).div_ceil(4).max(1)
 }
 
+#[cfg(feature = "patent-codecs")]
 pub(crate) fn h264_factory(format: Format, w: u32, h: u32, rate: FrameRate, s: &ExportSettings) -> Option<Result<Box<dyn VideoEncoder>>> {
     if format != Format::H264 {
         return None;

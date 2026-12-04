@@ -82,8 +82,10 @@ enum Inner {
     /// Our own AAC decoder (craft-audio): AAC-LC, and HE-AAC with its SBR high band when the
     /// stream plays at twice the core rate (see [`craft_audio::aac::Decoder::set_sbr`]).
     /// Surround output is reordered to WAV/SMPTE order (see [`aac_to_wav_order`]).
+    #[cfg(feature = "patent-codecs")]
     Aac { dec: Box<craft_audio::aac::Decoder>, asc: Vec<u8> },
     /// AAC whose configuration arrives with the first frame (ADTS / LATM).
+    #[cfg(feature = "patent-codecs")]
     AacPending,
     /// MPEG audio at this rate whose layer arrives with the first frame (MP4 / QuickTime name the
     /// codec, not the layer; layers I / II go to our decoder, layer III to symphonia's).
@@ -94,6 +96,7 @@ enum Inner {
     /// Bootstrap decoders (MP3, ALAC, FLAC, HE-AAC…) via symphonia.
     Symphonia(SymphoniaDecoder),
     /// Our AC-3 and E-AC-3 decoder (ATSC A/52, Annex E).
+    #[cfg(feature = "patent-codecs")]
     Ac3(Box<craft_audio::ac3::Decoder>),
     /// Our MPEG-1/2 audio Layer I and II decoder (ISO/IEC 11172-3, 13818-3).
     Mpa(Box<craft_audio::mpa::Decoder>),
@@ -128,6 +131,7 @@ fn vorbis_to_wav_order(channels: usize) -> Option<&'static [usize]> {
 /// used elsewhere, as the AC-3 decoder does and the AAC encoder's caller undoes on export. Only the
 /// unambiguous channel configurations 3–6, 11 (6.1: … LFE, back centre, sides) and 12 (7.1: … LFE,
 /// backs, sides); 1, 2, 7 and PCE layouts keep the decoded order.
+#[cfg(feature = "patent-codecs")]
 fn aac_to_wav_order(channel_config: u8) -> Option<&'static [usize]> {
     Some(match channel_config {
         3 => &[1, 2, 0],
@@ -144,6 +148,7 @@ fn aac_to_wav_order(channel_config: u8) -> Option<&'static [usize]> {
 /// program config element spells out (`craft_audio::aac::speaker_config`), so a PCE carried in an
 /// MP4 `esds` or in LATM's `StreamMuxConfig` in the shape of 5.1 is reordered like configuration 6;
 /// a layout that cannot be told keeps the decoded order.
+#[cfg(feature = "patent-codecs")]
 fn aac_wav_order(asc: &craft_audio::aac::AudioSpecificConfig) -> Option<&'static [usize]> {
     aac_to_wav_order(craft_audio::aac::speaker_config(asc))
 }
@@ -179,6 +184,9 @@ pub struct PacketDecoder {
 
 impl PacketDecoder {
     pub fn new(codec: CodecType, sample_rate: u32, extra: Option<Vec<u8>>) -> Result<Self> {
+        if !cfg!(feature = "patent-codecs") && codec == CODEC_TYPE_AAC {
+            return Err(CodecError::disabled());
+        }
         let mut p = CodecParameters::new();
         p.for_codec(codec).with_sample_rate(sample_rate);
         if let Some(x) = extra {
@@ -190,6 +198,7 @@ impl PacketDecoder {
     /// AAC: our decoder for AAC-LC and HE-AAC (v1; the mono core of v2); symphonia for other
     /// object types. `sample_rate` is the stream's output rate: when it is twice the core rate
     /// (HE-AAC, see [`aac_output_rate`]) the SBR high band is decoded at that rate.
+    #[cfg(feature = "patent-codecs")]
     pub fn aac(asc: &[u8], sample_rate: u32) -> Result<Self> {
         if let Ok(mut dec) = craft_audio::aac::Decoder::new(asc) {
             let sbr = decodes_sbr(dec.sample_rate(), sample_rate);
@@ -223,10 +232,12 @@ impl PacketDecoder {
         Self { inner: Inner::MpegPending(sample_rate), channels: 0 }
     }
     /// AAC configured by [`Self::ensure_aac`] from in-band headers (ADTS, LATM).
+    #[cfg(feature = "patent-codecs")]
     pub fn lazy_aac() -> Self {
         Self { inner: Inner::AacPending, channels: 0 }
     }
     /// (Re)configure for the AudioSpecificConfig `asc` unless it is the current one.
+    #[cfg(feature = "patent-codecs")]
     pub fn ensure_aac(&mut self, asc: &[u8]) -> Result<()> {
         if let Inner::Aac { asc: cur, .. } = &self.inner
             && cur == asc
@@ -238,9 +249,20 @@ impl PacketDecoder {
         Ok(())
     }
     /// AC-3 and E-AC-3 (ATSC A/52, Annex E).
+    #[cfg(feature = "patent-codecs")]
     pub fn ac3() -> Result<Self> {
         Ok(Self { inner: Inner::Ac3(Box::new(craft_audio::ac3::Decoder::new())), channels: 0 })
     }
+    #[cfg(not(feature = "patent-codecs"))]
+    pub fn aac(_: &[u8], _: u32) -> Result<Self> {
+        Err(CodecError::disabled())
+    }
+
+    #[cfg(not(feature = "patent-codecs"))]
+    pub fn ac3() -> Result<Self> {
+        Err(CodecError::disabled())
+    }
+
     /// Whether this decodes Opus (which needs [`OPUS_PRE_ROLL`] of pre-roll after a seek).
     pub fn is_opus(&self) -> bool {
         matches!(self.inner, Inner::Opus { .. })
@@ -265,6 +287,7 @@ impl PacketDecoder {
             self.inner = Self::mpeg_audio(layer, rate)?.inner;
         }
         let dec = match &mut self.inner {
+            #[cfg(feature = "patent-codecs")]
             Inner::Aac { dec, .. } => {
                 let out = dec.decode(data).map_err(|e| CodecError::Decode(e.to_string()))?;
                 let out = reorder(out, aac_wav_order(dec.config()));
@@ -282,8 +305,10 @@ impl PacketDecoder {
                 return Ok(out);
             }
             Inner::Symphonia(d) => d,
+            #[cfg(feature = "patent-codecs")]
             Inner::AacPending => return Err(CodecError::Decode("AAC: no configuration yet".into())),
             Inner::MpegPending(_) => return Err(CodecError::Decode("MPEG audio: no frame header".into())),
+            #[cfg(feature = "patent-codecs")]
             Inner::Ac3(d) => {
                 // a packet may hold several syncframes (MP4 / Matroska); E-AC-3 dependent
                 // substreams and further programs decode to no channels and are skipped
@@ -342,6 +367,7 @@ impl PacketDecoder {
             // craft-audio's reset clears the overlap, noise and SBR signal state but keeps the
             // SBR header the stream last sent, so packets after a seek that carry no header still
             // get their high band. Rebuilding the decoder would drop it until the next header.
+            #[cfg(feature = "patent-codecs")]
             Inner::Aac { dec, .. } => dec.reset(),
             Inner::Mpa(d) => d.reset(),
             Inner::Opus { dec, .. } => dec.reset(),
@@ -354,8 +380,11 @@ impl PacketDecoder {
                     log::error!("{error}");
                 }
             }
+            #[cfg(feature = "patent-codecs")]
             Inner::Ac3(d) => d.reset(),
-            Inner::AacPending | Inner::MpegPending(_) => {}
+            #[cfg(feature = "patent-codecs")]
+            Inner::AacPending => {}
+            Inner::MpegPending(_) => {}
         }
     }
 }
@@ -373,12 +402,19 @@ pub fn mpeg_audio_layer(frame: &[u8]) -> Option<u8> {
 /// The output rate of an AAC stream: twice the core rate for HE-AAC (ISO/IEC 14496-3 §1.6.5),
 /// from the `AudioSpecificConfig` or, with implicit signalling, the first access units
 /// ([`craft_audio::aac::output_rate`]). `None` if `asc` is not one our decoder reads.
+#[cfg(feature = "patent-codecs")]
 pub fn aac_output_rate<'a>(asc: &[u8], first_units: impl IntoIterator<Item = &'a [u8]>) -> Option<u32> {
     craft_audio::aac::output_rate(asc, first_units)
 }
 
+#[cfg(not(feature = "patent-codecs"))]
+pub fn aac_output_rate<'a>(_: &[u8], _: impl IntoIterator<Item = &'a [u8]>) -> Option<u32> {
+    None
+}
+
 /// Whether [`PacketDecoder::aac`] decodes the SBR high band of an AAC core at `core` Hz to play
 /// it at `rate` (HE-AAC).
+#[cfg(feature = "patent-codecs")]
 fn decodes_sbr(core: u32, rate: u32) -> bool {
     core.checked_mul(2) == Some(rate)
 }
@@ -405,10 +441,12 @@ pub enum FixedFrames<'a> {
 /// is not `rate`.
 pub fn fixed_packet_samples(codec: FixedFrames, first: &[u8], rate: u32) -> Option<i64> {
     let mpegts = match codec {
+        #[cfg(feature = "patent-codecs")]
         FixedFrames::Aac(asc) => {
             let core = craft_audio::aac::Decoder::new(asc).ok()?.sample_rate();
             return Some(if decodes_sbr(core, rate) { 2048 } else { 1024 });
         }
+        #[cfg(feature = "patent-codecs")]
         FixedFrames::Eac3 => {
             let mut samples = 0usize;
             let mut p = 0;
@@ -424,6 +462,8 @@ pub fn fixed_packet_samples(codec: FixedFrames, first: &[u8], rate: u32) -> Opti
             return i64::try_from(samples).ok().filter(|&n| n > 0);
         }
         FixedFrames::MpegAudio => craft_media::mpegts::Codec::MpegAudio,
+        #[cfg(not(feature = "patent-codecs"))]
+        FixedFrames::Aac(_) | FixedFrames::Eac3 => return None,
         FixedFrames::Ac3 => craft_media::mpegts::Codec::Ac3,
     };
     let f = craft_media::mpegts::frame_info(&mpegts, first)?;
@@ -468,10 +508,11 @@ pub fn contiguous_starts(packets: impl IntoIterator<Item = PacketTime>, toleranc
 }
 
 /// Whether AC-3 and E-AC-3 audio decode (our ATSC A/52 decoder).
-pub const AC3_DECODER: bool = true;
+pub const AC3_DECODER: bool = cfg!(feature = "patent-codecs");
 
 /// An AudioSpecificConfig for AAC with these parameters (ISO/IEC 14496-3 §1.6.2.1, GA specific
 /// config with no extension flags).
+#[cfg(feature = "patent-codecs")]
 fn asc_bytes(object_type: u8, sf_index: u8, channel_config: u8) -> Vec<u8> {
     let v = ((object_type as u16) << 11) | ((sf_index as u16 & 15) << 7) | ((channel_config as u16 & 15) << 3);
     v.to_be_bytes().to_vec()
@@ -480,6 +521,7 @@ fn asc_bytes(object_type: u8, sf_index: u8, channel_config: u8) -> Vec<u8> {
 /// An ADTS frame (ISO/IEC 13818-7 §6.2, parsed by [`craft_audio::aac::AdtsHeader`]): the
 /// equivalent AudioSpecificConfig and the raw data block. Frames with several raw data blocks are
 /// not split (`None`).
+#[cfg(feature = "patent-codecs")]
 pub fn adts_split(frame: &[u8]) -> Option<(Vec<u8>, &[u8])> {
     let h = craft_audio::aac::AdtsHeader::parse(frame).ok().filter(|h| h.raw_data_blocks == 1)?;
     let end = h.frame_length.min(frame.len());
@@ -488,6 +530,7 @@ pub fn adts_split(frame: &[u8]) -> Option<(Vec<u8>, &[u8])> {
 
 /// LOAS / LATM (AAC in MPEG transport streams): craft-audio reads the StreamMuxConfig and the
 /// payload of the single sub-frame.
+#[cfg(feature = "patent-codecs")]
 pub use craft_audio::aac::{LatmConfig, latm_config, latm_split};
 
 /// Blu-ray and DVD LPCM packet decoding from the shared audio library.
@@ -597,6 +640,7 @@ impl AudioFileSource {
             };
             return Ok(Self { info, rate, samples });
         }
+        #[cfg(feature = "patent-codecs")]
         if ext == "aac" {
             let (rate, samples) = decode_adts(&bytes)?.ok_or_else(|| CodecError::Decode(format!("{name}: no ADTS AAC frames")))?;
             let frames = samples.first().map_or(0, Vec::len);
@@ -726,6 +770,7 @@ pub(crate) fn check_decoded_budget(retained: usize, add: usize) -> Result<()> {
 
 /// The length of the ADTS frame starting `b` ([`craft_audio::aac::AdtsHeader`]: sync word, layer
 /// `00`, 13-bit `frame_length` including the header), when it starts with a header and fits in `b`.
+#[cfg(feature = "patent-codecs")]
 fn adts_frame_len(b: &[u8]) -> Option<usize> {
     let h = craft_audio::aac::AdtsHeader::parse(b).ok()?;
     (h.frame_length > h.header_length && h.frame_length <= b.len()).then_some(h.frame_length)
@@ -736,6 +781,7 @@ fn adts_frame_len(b: &[u8]) -> Option<usize> {
 /// up to the next header, frames with another configuration than the first are skipped, and a
 /// frame that does not decode keeps its duration as silence. HE-AAC decodes with its SBR high band
 /// at its output rate. `Ok(None)` when no frame decodes.
+#[cfg(feature = "patent-codecs")]
 fn decode_adts(bytes: &[u8]) -> Result<Option<(u32, Vec<Vec<f32>>)>> {
     let mut frames: Vec<(Vec<u8>, &[u8])> = Vec::new();
     let mut p = id3v2_len(bytes);
@@ -834,10 +880,17 @@ impl MediaSource for AudioFileSource {
 
 pub fn opener(name: &str, bytes: Arc<[u8]>) -> Option<std::result::Result<SharedSource, MediaError>> {
     let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
-    if !matches!(ext.as_str(), "mp3" | "mp2" | "aac" | "flac" | "ogg" | "oga" | "aif" | "aiff" | "aifc") {
-        return None;
+    let decoded =
+        matches!(ext.as_str(), "mp3" | "mp2" | "aac" | "flac" | "ogg" | "oga" | "aif" | "aiff" | "aifc").then(|| AudioFileSource::decode(name, bytes.clone()));
+    // The permitted opener can synchronize to a real container past leading junk.
+    if !cfg!(feature = "patent-codecs")
+        && decoded.as_ref().is_none_or(|result| result.is_err())
+        && matches!(craft_audio::detect_container(&bytes, None), Some(craft_audio::Container::Adts | craft_audio::Container::Ac3))
+        && matches!(craft_audio::probe(&bytes, None), Err(craft_audio::AudioError::Unsupported(message)) if message == crate::DISABLED_CODEC)
+    {
+        return Some(Err(CodecError::disabled().into()));
     }
-    Some(AudioFileSource::decode(name, bytes).map(|s| Arc::new(s) as SharedSource).map_err(Into::into))
+    decoded.map(|result| result.map(|source| Arc::new(source) as SharedSource).map_err(Into::into))
 }
 
 #[cfg(test)]

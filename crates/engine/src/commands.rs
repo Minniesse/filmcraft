@@ -1040,21 +1040,70 @@ fn edit_matching_sequence(s: &mut Session, p: &Value, item: Option<ItemId>, labe
     })
 }
 
+struct PreparedMedia {
+    name: String,
+    source: filmcraft_media::SharedSource,
+    identity: filmcraft_project::MediaIdentity,
+}
+
+impl PreparedMedia {
+    fn from_bytes(s: &Session, path: &str, bytes: std::sync::Arc<[u8]>) -> Result<Self> {
+        let name = std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| path.to_string());
+        let identity = crate::relink::identity_of_bytes(&bytes);
+        let source = s.media.open_bytes(&name, bytes)?;
+        Ok(Self { name, source, identity })
+    }
+
+    fn from_file(s: &Session, path: &str) -> Result<Self> {
+        let name = std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| path.to_string());
+        let identity = crate::relink::identity_of(&*s.services, path).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+        let source = s.media.open_file(path, &*s.services)?;
+        Ok(Self { name, source, identity })
+    }
+
+    fn insert(self, s: &mut Session, path: &str, bin: Option<filmcraft_project::BinId>) -> Result<ItemId> {
+        import_source(s, path, self.name, self.source, self.identity, bin)
+    }
+}
+
 /// Import bytes as a media item (engine-level; the UI reads files through services).
 pub fn import_bytes(s: &mut Session, path: &str, bytes: std::sync::Arc<[u8]>, bin: Option<filmcraft_project::BinId>) -> Result<ItemId> {
-    let name = std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| path.to_string());
-    let identity = crate::relink::identity_of_bytes(&bytes);
-    let src = s.media.open_bytes(&name, bytes)?;
-    import_source(s, path, name, src, identity, bin)
+    PreparedMedia::from_bytes(s, path, bytes)?.insert(s, path, bin)
 }
 
 /// Import a media file through the host's random-access reader ([`crate::Services::reader`]):
 /// only the container index is read now (web `Blob`s are never copied whole for containers).
 pub fn import_streamed(s: &mut Session, path: &str, bin: Option<filmcraft_project::BinId>) -> Result<ItemId> {
-    let name = std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| path.to_string());
-    let identity = crate::relink::identity_of(&*s.services, path).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
-    let src = s.media.open_file(path, &*s.services)?;
-    import_source(s, path, name, src, identity, bin)
+    PreparedMedia::from_file(s, path)?.insert(s, path, bin)
+}
+
+enum ImportInput {
+    ImageSequence,
+    Media(PreparedMedia),
+    Captions(filmcraft_captions::Format, Vec<u8>),
+    Interchange(filmcraft_interchange::Format, Vec<u8>),
+    Preset,
+}
+
+fn prepare_import(s: &Session, path: &str, as_sequence: bool, detect: bool) -> Result<ImportInput> {
+    if as_sequence || (detect && detect_image_sequence(s, path)) {
+        return Ok(ImportInput::ImageSequence);
+    }
+    let file = std::path::Path::new(path);
+    if filmcraft_media::is_importable(file) && s.services.reader(path).is_some() {
+        return PreparedMedia::from_file(s, path).map(ImportInput::Media);
+    }
+    let bytes = s.services.read_file(path).map_err(|e| EngineError::Other(e.to_string()))?;
+    if let Some(format) = crate::captions::detect(path, &bytes) {
+        return Ok(ImportInput::Captions(format, bytes));
+    }
+    if let Some(format) = crate::interchange::detect(path, &bytes) {
+        return Ok(ImportInput::Interchange(format, bytes));
+    }
+    if crate::presets::is_preset_file(file, &bytes) {
+        return Ok(ImportInput::Preset);
+    }
+    PreparedMedia::from_bytes(s, path, bytes.into()).map(ImportInput::Media)
 }
 
 /// Import the image sequence that the numbered still `path` starts (File ▸ Import with Image
@@ -1833,10 +1882,6 @@ fn build() -> Vec<CommandSpec> {
             if paths.is_empty() {
                 return Err(bad("file.import", "need `paths`"));
             }
-            if bool_p(p, "replace").unwrap_or(false) {
-                let name = s.project.name.clone();
-                s.execute("file.newProject", json!({ "name": name }))?;
-            }
             let mut ids = Vec::new();
             let mut errors = Vec::new();
             let mut sequences = Vec::new();
@@ -1847,56 +1892,56 @@ fn build() -> Vec<CommandSpec> {
             // Settings ▸ Media ▸ Import image sequences on, a single numbered still is detected.
             let as_sequence = p.get("imageSequence").and_then(Value::as_bool).unwrap_or(false);
             let detect = !as_sequence && s.prefs.media.import_image_sequences && paths.len() == 1;
+            let mut staged = Vec::new();
+            if bool_p(p, "replace").unwrap_or(false) {
+                // Validate the inputs before discarding the document. Reuse the opened sources
+                // so the files checked here are the ones the replacement actually imports.
+                for path in &paths {
+                    let input = prepare_import(s, path, as_sequence, detect);
+                    if let Err(e @ EngineError::Media(filmcraft_media::MediaError::Unsupported(reason))) = &input
+                        && reason == filmcraft_codecs::DISABLED_CODEC
+                    {
+                        return Err(EngineError::Other(format!("{path}: {e}")));
+                    }
+                    staged.push(input);
+                }
+                let name = s.project.name.clone();
+                s.execute("file.newProject", json!({ "name": name }))?;
+            }
+            let mut staged = staged.into_iter();
             for path in paths {
-                if as_sequence || (detect && detect_image_sequence(s, &path)) {
-                    match import_image_sequence(s, &path, bin) {
+                match staged.next().unwrap_or_else(|| prepare_import(s, &path, as_sequence, detect)) {
+                    Ok(ImportInput::ImageSequence) => match import_image_sequence(s, &path, bin) {
                         Ok((id, frames, missing)) => {
                             ids.push(id.0);
                             image_sequences.push(json!({"item": id.0, "frames": frames, "missing": missing}));
                         }
                         Err(e) => errors.push(format!("{path}: {e}")),
-                    }
-                    continue;
-                }
-                // Media files through the host's reader (no whole-file read) when it has one.
-                let streamed = filmcraft_media::is_importable(std::path::Path::new(&path)) && s.services.reader(&path).is_some();
-                let read = if streamed { Ok(Vec::new()) } else { s.services.read_file(&path) };
-                match read {
-                    Ok(_) if streamed => match import_streamed(s, &path, bin) {
+                    },
+                    Ok(ImportInput::Media(media)) => match media.insert(s, &path, bin) {
                         Ok(id) => ids.push(id.0),
                         Err(e) => errors.push(format!("{path}: {e}")),
                     },
-                    Ok(b) => {
-                        if let Some(fmt) = crate::captions::detect(&path, &b) {
-                            match crate::captions::import(s, &path, &b, fmt, None, None) {
-                                Ok(r) => reports.push(r),
-                                Err(e) => errors.push(format!("{path}: {e}")),
-                            }
-                        } else if let Some(fmt) = crate::interchange::detect(&path, &b) {
-                            match crate::interchange::import(s, &path, &b, fmt, bin) {
-                                Ok(r) => {
-                                    sequences.extend(r["sequences"].as_array().cloned().unwrap_or_default());
-                                    reports.push(r);
-                                }
-                                Err(e) => errors.push(format!("{path}: {e}")),
-                            }
-                        } else if crate::presets::is_preset_file(std::path::Path::new(&path), &b) {
-                            match s.execute("presets.import", json!({"path": path})) {
-                                Ok(r) => {
-                                    if let Some(arr) = r["imported"].as_array() {
-                                        preset_names.extend(arr.iter().filter_map(|v| v.as_str().map(str::to_string)));
-                                    }
-                                    reports.push(r);
-                                }
-                                Err(e) => errors.push(format!("{path}: {e}")),
-                            }
-                        } else {
-                            match import_bytes(s, &path, b.into(), bin) {
-                                Ok(id) => ids.push(id.0),
-                                Err(e) => errors.push(format!("{path}: {e}")),
-                            }
+                    Ok(ImportInput::Captions(fmt, bytes)) => match crate::captions::import(s, &path, &bytes, fmt, None, None) {
+                        Ok(r) => reports.push(r),
+                        Err(e) => errors.push(format!("{path}: {e}")),
+                    },
+                    Ok(ImportInput::Interchange(fmt, bytes)) => match crate::interchange::import(s, &path, &bytes, fmt, bin) {
+                        Ok(r) => {
+                            sequences.extend(r["sequences"].as_array().cloned().unwrap_or_default());
+                            reports.push(r);
                         }
-                    }
+                        Err(e) => errors.push(format!("{path}: {e}")),
+                    },
+                    Ok(ImportInput::Preset) => match s.execute("presets.import", json!({"path": path})) {
+                        Ok(r) => {
+                            if let Some(arr) = r["imported"].as_array() {
+                                preset_names.extend(arr.iter().filter_map(|v| v.as_str().map(str::to_string)));
+                            }
+                            reports.push(r);
+                        }
+                        Err(e) => errors.push(format!("{path}: {e}")),
+                    },
                     Err(e) => errors.push(format!("{path}: {e}")),
                 }
             }

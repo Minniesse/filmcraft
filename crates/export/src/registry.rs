@@ -1,6 +1,8 @@
 #[cfg(test)]
 use super::Ordering;
-use super::encoders::{aac_factory, apv_factory, dnx_factory, h264_factory, mjpeg_factory, prores_factory};
+use super::encoders::mjpeg_factory;
+#[cfg(feature = "patent-codecs")]
+use super::encoders::{aac_factory, apv_factory, dnx_factory, h264_factory, prores_factory};
 use super::format::{ExportSettings, Format};
 #[cfg(test)]
 use super::stats::{GPU_FALLBACKS, GPU_FRAMES};
@@ -41,6 +43,7 @@ pub trait VideoEncoder: Send {
         None
     }
     /// First-pass statistics of a two-pass encode (H.264).
+    #[cfg(feature = "patent-codecs")]
     fn pass_stats(&self) -> Option<craft_video::h264::PassStats> {
         None
     }
@@ -86,12 +89,29 @@ pub type AudioEncoderFactory = fn(format: Format, sample_rate: u32, channels: u3
 
 pub(crate) fn video_factories() -> &'static RwLock<Vec<EncoderFactory>> {
     static F: OnceLock<RwLock<Vec<EncoderFactory>>> = OnceLock::new();
-    F.get_or_init(|| RwLock::new(vec![h264_factory, prores_factory, dnx_factory, apv_factory, mjpeg_factory]))
+    F.get_or_init(|| {
+        RwLock::new(vec![
+            #[cfg(feature = "patent-codecs")]
+            h264_factory,
+            #[cfg(feature = "patent-codecs")]
+            prores_factory,
+            #[cfg(feature = "patent-codecs")]
+            dnx_factory,
+            #[cfg(feature = "patent-codecs")]
+            apv_factory,
+            mjpeg_factory,
+        ])
+    })
 }
 
 pub(crate) fn audio_factories() -> &'static RwLock<Vec<AudioEncoderFactory>> {
     static F: OnceLock<RwLock<Vec<AudioEncoderFactory>>> = OnceLock::new();
-    F.get_or_init(|| RwLock::new(vec![aac_factory]))
+    F.get_or_init(|| {
+        RwLock::new(vec![
+            #[cfg(feature = "patent-codecs")]
+            aac_factory,
+        ])
+    })
 }
 
 /// Register a video encoder factory (tried before the built-in ones and those registered earlier).
@@ -279,7 +299,7 @@ pub fn hdr_available(format: Format) -> bool {
 /// Whether a format can currently be exported: it has a built-in encoder, or a registered probe
 /// says its encoder works here.
 pub fn available(format: Format) -> bool {
-    if !Format::ALL.contains(&format) {
+    if format.codec_disabled() || !Format::ALL.contains(&format) {
         return false;
     }
     format.has_builtin_encoder() || format_probes().read().unwrap_or_else(PoisonError::into_inner).iter().any(|(f, probe)| *f == format && probe())

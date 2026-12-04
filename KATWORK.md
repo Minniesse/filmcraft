@@ -17,6 +17,13 @@ Based on FilmCraft by the ArtCraft team (https://github.com/storytold/filmcraft)
 | `chore(katwork): remove the ArtCraft marks` | not proposed upstream (the brand terms let a fork that proposes changes keep the marks; this one is a distributed modified version) |
 | `feat(katwork): cargo xtask web forwards Cargo features` | draft, not opened (in the fork PR body) |
 
+## Codec profile
+
+KatWork builds the CLI and web app with `--no-default-features`. This leaves out the software
+codecs listed in `scripts/katwork-profile.tsv` and disables H.264 and HEVC in the browser and
+native hardware paths. File imports reject excluded tracks. Export validation rejects settings
+that require an excluded codec.
+
 ## The marks
 
 The ArtCraft name, wordmark and logos are trademarks of the ArtCraft Team and are not covered by the app's licence. This fork

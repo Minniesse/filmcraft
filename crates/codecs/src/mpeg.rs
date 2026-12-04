@@ -21,7 +21,9 @@ use filmcraft_time::{FrameRate, Tick};
 
 use crate::CodecError;
 use crate::gop::{GopCache, VideoSamples};
-use crate::video::{H264Decoder, HevcDecoder, Mpeg2Decoder, VideoDecoder};
+use crate::video::VideoDecoder;
+#[cfg(feature = "patent-codecs")]
+use crate::video::{H264Decoder, HevcDecoder, Mpeg2Decoder};
 
 /// An MPEG-1/2 video elementary stream starts with a sequence header.
 fn is_video_es(head: &[u8]) -> bool {
@@ -41,6 +43,7 @@ enum VKind {
 
 /// The presented video: samples in decode order from the first random-access unit.
 struct VideoTrack {
+    #[cfg(feature = "patent-codecs")]
     kind: VKind,
     /// Stream index in the demuxed file (unused for elementary streams).
     stream: usize,
@@ -52,6 +55,7 @@ struct VideoTrack {
     /// Display position → sample.
     order: Vec<usize>,
     /// MPEG-2 sequence header for priming decoders.
+    #[cfg(feature = "patent-codecs")]
     header: Vec<u8>,
 }
 
@@ -59,6 +63,7 @@ struct VideoTrack {
 enum ACodec {
     Mpa(u8),
     Adts,
+    #[cfg(feature = "patent-codecs")]
     Latm,
     Ac3,
     LpcmBluray,
@@ -82,6 +87,7 @@ struct AudioTrack {
     /// Samples in each unit.
     lens: Vec<u32>,
     /// LATM: the stream's configuration (frames may only reference it).
+    #[cfg(feature = "patent-codecs")]
     latm: Option<crate::audio::LatmConfig>,
     /// DVD LPCM: byte offset of each unit in the elementary stream (and the end).
     byte_starts: Vec<u64>,
@@ -119,6 +125,7 @@ fn audio_supported(c: &Codec) -> bool {
 /// The coded rate unless the timestamps say otherwise (3:2 pulldown, field-rate coding). Never
 /// zero: damaged timestamps spread over a huge span give a rate that rounds to 0 fps, which the
 /// duration computation divided by.
+#[cfg(feature = "patent-codecs")]
 fn stream_rate(coded: Option<FrameRate>, from_pts: Option<f64>) -> FrameRate {
     let rate = match (coded, from_pts) {
         (Some(r), Some(p)) if (r.as_f64() - p).abs() / p > 0.01 => FrameRate::from_f64(p),
@@ -184,12 +191,23 @@ impl MpegSource {
         let bytes = crate::Src(reader);
         let head = filmcraft_media::reader::read_range(&*bytes.0, 0, 4096).map_err(|e| CodecError::Container(e.to_string()))?;
         if is_video_es(&head) {
+            #[cfg(feature = "patent-codecs")]
             return Self::open_es(name, bytes);
+            #[cfg(not(feature = "patent-codecs"))]
+            return Err(CodecError::disabled());
         }
         let file = craft_media::mpegts::open(&bytes).map_err(|e| match e {
             craft_media::mpegts::Error::NotMpeg => CodecError::Unsupported("not an MPEG stream".into()),
             other => CodecError::Container(other.to_string()),
         })?;
+        if !cfg!(feature = "patent-codecs")
+            && file
+                .streams
+                .iter()
+                .any(|stream| vkind(&stream.codec).is_some() || matches!(stream.codec, Codec::AacAdts | Codec::AacLatm | Codec::Ac3 | Codec::Eac3))
+        {
+            return Err(CodecError::disabled());
+        }
         for w in &file.warnings {
             log::warn!("{name}: {w}");
         }
@@ -231,22 +249,26 @@ impl MpegSource {
                     let (pts, order) = presentation(&keys);
                     // timeline origin: the PTS of the first presented picture
                     origin = order.first().and_then(|&i| sel[i].pts).or_else(|| sel.iter().filter_map(|u| u.pts).min());
+                    #[cfg(feature = "patent-codecs")]
                     let rate_from_pts = {
                         let shown: Vec<i64> = order.iter().filter_map(|&i| sel[i].pts).collect();
                         (shown.len() >= 2 && shown.len() == order.len())
                             .then(|| (shown.len() - 1) as f64 * 90_000.0 / (shown[shown.len() - 1] - shown[0]).max(1) as f64)
                     };
                     let track = VideoTrack {
+                        #[cfg(feature = "patent-codecs")]
                         kind,
                         stream: vi,
                         units: (first_key..st.units.len()).collect(),
                         keys: sel.iter().map(|u| u.key).collect(),
                         pts,
                         order,
+                        #[cfg(feature = "patent-codecs")]
                         header: Vec::new(),
                     };
                     src.file = Some(file);
                     src.video = Some(track);
+                    #[cfg(feature = "patent-codecs")]
                     src.describe_video(rate_from_pts)?;
                     if let Some(file) = src.file.take() {
                         src.setup_audio(file, origin);
@@ -278,6 +300,7 @@ impl MpegSource {
     }
 
     /// A raw MPEG-1/2 video elementary stream (no timestamps: GOP / temporal reference order).
+    #[cfg(feature = "patent-codecs")]
     fn open_es(name: &str, bytes: crate::Src) -> crate::Result<Self> {
         let all: Arc<[u8]> = filmcraft_media::reader::read_range(&*bytes.0, 0, usize::try_from(bytes.0.len()).unwrap_or(usize::MAX))
             .map_err(|e| CodecError::Container(e.to_string()))?
@@ -374,6 +397,7 @@ impl MpegSource {
     }
 
     /// Fill in the video stream info from the first picture.
+    #[cfg(feature = "patent-codecs")]
     fn describe_video(&mut self, rate_from_pts: Option<f64>) -> crate::Result<()> {
         let mut seq_header = None;
         let v = self.video.as_ref().ok_or_else(|| CodecError::Unsupported("no video stream".into()))?;
@@ -507,6 +531,7 @@ impl MpegSource {
                 return self.audio_unsupported(&codec_name, format!("{codec_name}: {e}"));
             }
         };
+        #[cfg(feature = "patent-codecs")]
         let mut latm = None;
         let (codec, rate, channels, per_frame, bits) = match &st.codec {
             Codec::MpegAudio | Codec::AacAdts | Codec::Ac3 | Codec::Eac3 => {
@@ -520,6 +545,7 @@ impl MpegSource {
                 };
                 (c, fi.sample_rate, fi.channels as usize, Some(fi.samples), None)
             }
+            #[cfg(feature = "patent-codecs")]
             Codec::AacLatm => match crate::audio::latm_config(&first) {
                 Some(cfg) => {
                     latm = Some(cfg.clone());
@@ -615,6 +641,7 @@ impl MpegSource {
             channels: channels.max(1),
             starts,
             lens,
+            #[cfg(feature = "patent-codecs")]
             latm,
             byte_starts,
             state: Mutex::new(AudioState { dec: None, cache: HashMap::new(), order: VecDeque::new(), last: None }),
@@ -630,7 +657,13 @@ impl MpegSource {
         let file = self.file.as_ref().ok_or_else(|| CodecError::Container("no stream file".into()))?;
         let read = |k: usize| file.read_unit(&self.bytes, a.stream, k).map_err(|e| CodecError::Container(e.to_string()));
         if st.dec.is_none() {
-            st.dec = Some(AudioDecoder::new(a.codec, a.rate, a.channels, a.latm.clone())?);
+            st.dec = Some(AudioDecoder::new(
+                a.codec,
+                a.rate,
+                a.channels,
+                #[cfg(feature = "patent-codecs")]
+                a.latm.clone(),
+            )?);
         }
         let dec = st.dec.as_mut().ok_or_else(|| CodecError::Decode("no audio decoder".into()))?;
         if st.last.is_none_or(|l| l + 1 != i) {
@@ -693,6 +726,7 @@ fn interpolate_pts(raw: &[Option<i64>], dur: impl Fn(i64) -> i64) -> Vec<Option<
         .collect()
 }
 
+#[cfg(feature = "patent-codecs")]
 fn chroma_name(c: filmcraft_frame::Chroma) -> &'static str {
     match c {
         filmcraft_frame::Chroma::C420 => "4:2:0",
@@ -707,17 +741,41 @@ fn codec_is_ac3_unsupported(c: ACodec) -> bool {
 
 /// The audio decoders behind the TS/PS audio codecs.
 enum AudioDecoder {
-    Packet { dec: crate::audio::PacketDecoder, codec: ACodec, latm: Option<crate::audio::LatmConfig> },
-    Pcm { codec: ACodec, channels: usize },
+    Packet {
+        dec: crate::audio::PacketDecoder,
+        #[cfg(feature = "patent-codecs")]
+        codec: ACodec,
+        #[cfg(feature = "patent-codecs")]
+        latm: Option<crate::audio::LatmConfig>,
+    },
+    Pcm {
+        codec: ACodec,
+        channels: usize,
+    },
 }
 
 impl AudioDecoder {
-    fn new(codec: ACodec, rate: u32, channels: usize, latm: Option<crate::audio::LatmConfig>) -> crate::Result<Self> {
+    fn new(codec: ACodec, rate: u32, channels: usize, #[cfg(feature = "patent-codecs")] latm: Option<crate::audio::LatmConfig>) -> crate::Result<Self> {
         use crate::audio::PacketDecoder;
         Ok(match codec {
-            ACodec::Mpa(layer) => AudioDecoder::Packet { dec: PacketDecoder::mpeg_audio(layer, rate)?, codec, latm: None },
+            ACodec::Mpa(layer) => AudioDecoder::Packet {
+                dec: PacketDecoder::mpeg_audio(layer, rate)?,
+                #[cfg(feature = "patent-codecs")]
+                codec,
+                #[cfg(feature = "patent-codecs")]
+                latm: None,
+            },
+            #[cfg(feature = "patent-codecs")]
             ACodec::Adts | ACodec::Latm => AudioDecoder::Packet { dec: PacketDecoder::lazy_aac(), codec, latm },
-            ACodec::Ac3 => AudioDecoder::Packet { dec: PacketDecoder::ac3()?, codec, latm: None },
+            ACodec::Ac3 => AudioDecoder::Packet {
+                dec: PacketDecoder::ac3()?,
+                #[cfg(feature = "patent-codecs")]
+                codec,
+                #[cfg(feature = "patent-codecs")]
+                latm: None,
+            },
+            #[cfg(not(feature = "patent-codecs"))]
+            ACodec::Adts => return Err(CodecError::disabled()),
             ACodec::LpcmBluray | ACodec::LpcmDvd(_) => AudioDecoder::Pcm { codec, channels },
         })
     }
@@ -728,11 +786,13 @@ impl AudioDecoder {
     }
     fn decode(&mut self, data: &[u8]) -> crate::Result<Vec<Vec<f32>>> {
         match self {
+            #[cfg(feature = "patent-codecs")]
             AudioDecoder::Packet { dec, codec: ACodec::Adts, .. } => {
                 let (asc, payload) = crate::audio::adts_split(data).ok_or_else(|| CodecError::Decode("bad ADTS frame".into()))?;
                 dec.ensure_aac(&asc)?;
                 dec.decode(payload, 0)
             }
+            #[cfg(feature = "patent-codecs")]
             AudioDecoder::Packet { dec, codec: ACodec::Latm, latm } => {
                 let (asc, payload) = crate::audio::latm_split(data, latm).ok_or_else(|| CodecError::Decode("bad LATM frame".into()))?;
                 dec.ensure_aac(&asc)?;
@@ -783,6 +843,9 @@ impl VideoSamples for MpegVideo<'_> {
         if let Some(why) = &self.src.unsupported_video {
             return Err(CodecError::Unsupported(why.clone()));
         }
+        #[cfg(not(feature = "patent-codecs"))]
+        return Err(CodecError::disabled());
+        #[cfg(feature = "patent-codecs")]
         Ok(match self.v.kind {
             VKind::Mpeg2 => Box::new(Mpeg2Decoder::new(self.v.header.clone())),
             VKind::H264 => Box::new(H264Decoder::annexb()),

@@ -6,13 +6,20 @@
 
 use std::sync::Arc;
 
+#[cfg(feature = "patent-codecs")]
 use filmcraft_color::{ColorInfo, Matrix, Range, Transfer};
+#[cfg(feature = "patent-codecs")]
 use filmcraft_frame::{AudioBuffer, VideoFrame};
-use filmcraft_media::{FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource, SharedSource, VideoStreamInfo};
+#[cfg(feature = "patent-codecs")]
+use filmcraft_media::{FrameRequest, MediaInfo, MediaKind, MediaSource, VideoStreamInfo};
+use filmcraft_media::{MediaError, SharedSource};
+#[cfg(feature = "patent-codecs")]
 use filmcraft_time::{FrameRate, Tick};
 
 use crate::CodecError;
+#[cfg(feature = "patent-codecs")]
 use crate::gop::{GopCache, VideoSamples};
+#[cfg(feature = "patent-codecs")]
 use crate::video::{ApvDecoder, VideoDecoder, primaries_from_code};
 
 /// Sniff a raw APV bitstream: either a `raw_bitstream_access_unit()` (`[au_size: u32]['aPv1']`) or
@@ -21,6 +28,7 @@ pub fn sniff(head: &[u8]) -> bool {
     (head.len() >= 8 && &head[4..8] == b"aPv1" && u32::from_be_bytes([head[0], head[1], head[2], head[3]]) >= 8) || head.starts_with(b"aPv1")
 }
 
+#[cfg(feature = "patent-codecs")]
 pub struct ApvSource {
     info: MediaInfo,
     bytes: crate::Src,
@@ -29,6 +37,7 @@ pub struct ApvSource {
     video: GopCache,
 }
 
+#[cfg(feature = "patent-codecs")]
 pub(crate) fn apv_pixfmt_label(chroma: craft_video::apv::ChromaFormat, bit_depth: u8) -> String {
     let sub = match chroma {
         craft_video::apv::ChromaFormat::Monochrome => "Monochrome",
@@ -39,6 +48,7 @@ pub(crate) fn apv_pixfmt_label(chroma: craft_video::apv::ChromaFormat, bit_depth
     format!("{sub} {bit_depth}-bit")
 }
 
+#[cfg(feature = "patent-codecs")]
 impl ApvSource {
     pub fn open(name: &str, bytes: Arc<[u8]>) -> crate::Result<Self> {
         Self::open_reader(name, Arc::new(filmcraft_media::reader::MemReader(bytes)))
@@ -131,8 +141,10 @@ impl ApvSource {
     }
 }
 
+#[cfg(feature = "patent-codecs")]
 struct ApvVideo<'a>(&'a ApvSource);
 
+#[cfg(feature = "patent-codecs")]
 impl VideoSamples for ApvVideo<'_> {
     fn count(&self) -> usize {
         self.0.samples.len()
@@ -155,6 +167,7 @@ impl VideoSamples for ApvVideo<'_> {
     }
 }
 
+#[cfg(feature = "patent-codecs")]
 impl MediaSource for ApvSource {
     fn info(&self) -> &MediaInfo {
         &self.info
@@ -170,6 +183,7 @@ impl MediaSource for ApvSource {
     }
 }
 
+#[cfg(feature = "patent-codecs")]
 pub fn opener(name: &str, bytes: Arc<[u8]>) -> Option<Result<SharedSource, MediaError>> {
     if !sniff(&bytes) {
         return None;
@@ -177,9 +191,20 @@ pub fn opener(name: &str, bytes: Arc<[u8]>) -> Option<Result<SharedSource, Media
     Some(ApvSource::open(name, bytes).map(|s| Arc::new(s) as SharedSource).map_err(Into::into))
 }
 
+#[cfg(feature = "patent-codecs")]
 pub fn reader_opener(name: &str, head: &[u8], reader: &filmcraft_media::SharedReader) -> Option<Result<SharedSource, MediaError>> {
     if !sniff(head) {
         return None;
     }
     Some(ApvSource::open_reader(name, reader.clone()).map(|s| Arc::new(s) as SharedSource).map_err(Into::into))
+}
+
+#[cfg(not(feature = "patent-codecs"))]
+pub fn opener(_name: &str, bytes: Arc<[u8]>) -> Option<Result<SharedSource, MediaError>> {
+    sniff(&bytes).then(|| Err(CodecError::disabled().into()))
+}
+
+#[cfg(not(feature = "patent-codecs"))]
+pub fn reader_opener(_name: &str, head: &[u8], _reader: &filmcraft_media::SharedReader) -> Option<Result<SharedSource, MediaError>> {
+    sniff(head).then(|| Err(CodecError::disabled().into()))
 }

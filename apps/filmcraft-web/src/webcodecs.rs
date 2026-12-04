@@ -121,15 +121,17 @@ fn obj(pairs: &[(&str, JsValue)]) -> JsValue {
 }
 
 /// WebCodecs codec string and decoder `description` for a sample entry.
-pub fn codec_string(c: &CodecConfig, fourcc: &str) -> Option<(&'static str, String, Option<Vec<u8>>)> {
+pub fn codec_string(c: &CodecConfig, _fourcc: &str) -> Option<(&'static str, String, Option<Vec<u8>>)> {
     match c {
+        #[cfg(feature = "patent-codecs")]
         CodecConfig::Avc(a) => Some(("avc", format!("avc1.{:02x}{:02x}{:02x}", a.profile, a.compatibility, a.level), Some(a.to_bytes()))),
+        #[cfg(feature = "patent-codecs")]
         CodecConfig::Hevc(h) => {
             let space = ["", "A", "B", "C"][(h.general_profile_space & 3) as usize];
             let compat = h.general_profile_compatibility_flags.reverse_bits();
             let mut s = format!(
                 "{}.{space}{}.{compat:x}.{}{}",
-                if fourcc == "hev1" { "hev1" } else { "hvc1" },
+                if _fourcc == "hev1" { "hev1" } else { "hvc1" },
                 h.general_profile_idc,
                 if h.general_tier_flag { 'H' } else { 'L' },
                 h.general_level_idc
@@ -170,7 +172,14 @@ pub async fn probe() {
         return;
     }
     let mut ok = Vec::new();
-    for (family, codec) in [("avc", "avc1.640028"), ("hevc", "hvc1.1.6.L120.90"), ("vp9", "vp09.00.40.08"), ("av1", "av01.0.08M.08")] {
+    for (family, codec) in [
+        #[cfg(feature = "patent-codecs")]
+        ("avc", "avc1.640028"),
+        #[cfg(feature = "patent-codecs")]
+        ("hevc", "hvc1.1.6.L120.90"),
+        ("vp9", "vp09.00.40.08"),
+        ("av1", "av01.0.08M.08"),
+    ] {
         let cfg = obj(&[("codec", codec.into()), ("codedWidth", 1920.into()), ("codedHeight", 1080.into())]);
         let Ok(p) = call(&vd, "isConfigSupported", &[&cfg]).and_then(|p| p.dyn_into::<js_sys::Promise>()) else { continue };
         if let Ok(r) = JsFuture::from(p).await

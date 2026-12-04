@@ -15,6 +15,7 @@
 
 use std::io::Write;
 
+#[cfg(feature = "patent-codecs")]
 mod aac_out;
 mod audio_out;
 mod job;
@@ -58,7 +59,9 @@ pub use convert::{
 };
 pub(crate) use encoders::FlacAudio;
 #[cfg(test)]
+#[cfg(feature = "patent-codecs")]
 use encoders::{aac_factory, h264_factory};
+#[cfg(feature = "patent-codecs")]
 pub use encoders::{apv_profile, dnx_profile, prores_profile};
 pub use format::{ColorSignal, DEFAULT_CRF, ExportSettings, Format, H264Pass};
 use output::Out;

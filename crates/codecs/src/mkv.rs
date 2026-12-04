@@ -323,6 +323,7 @@ fn codec_label(c: &Codec) -> String {
         Codec::Vp8 => "VP8".into(),
         Codec::Vp9 { .. } => "VP9".into(),
         Codec::Av1 { .. } => "AV1".into(),
+        #[cfg(feature = "patent-codecs")]
         Codec::Apv { apvc } => match filmcraft_isobmff::ApvConfig::parse(apvc).ok().and_then(|a| craft_video::apv::Profile::from_idc(a.profile_idc)) {
             Some(p) => p.name().into(),
             None => "APV".into(),
@@ -365,6 +366,17 @@ impl MkvSource {
     pub fn open_reader(name: &str, reader: filmcraft_media::SharedReader) -> crate::Result<Self> {
         let bytes = crate::Src(reader);
         let mut file = filmcraft_matroska::open(&bytes).map_err(|e| CodecError::Container(e.to_string()))?;
+        if !cfg!(feature = "patent-codecs")
+            && file.tracks.iter().any(|track| {
+                matches!(
+                    track.codec,
+                    Codec::Avc { .. } | Codec::Hevc { .. } | Codec::ProRes { .. } | Codec::Apv { .. } | Codec::Aac { .. } | Codec::Ac3 | Codec::Eac3
+                ) || matches!(&track.codec, Codec::Other(id) if id == "V_MPEG1" || id == "V_MPEG2")
+                    || matches!(&track.codec, Codec::VfwFourcc { fourcc, .. } if matches!(fourcc, b"AVdn" | b"AVdh"))
+            })
+        {
+            return Err(CodecError::disabled());
+        }
         let vtrack = file.tracks.iter().position(|t| t.kind == TrackKind::Video && !t.samples.is_empty());
         // every audio track is a stream (the track count comes from the file: capped)
         let atracks: Vec<usize> = file

@@ -18,3 +18,21 @@ jobs:
           clean: true
       - run: bash scripts/check-no-marks.sh --self-test
       - run: bash scripts/check-no-marks.sh
+
+  katwork-profile:
+    runs-on: ubuntu-latest
+    env:
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install 1.97.1 --profile minimal --target wasm32-unknown-unknown
+      - run: |
+          bash scripts/test-katwork-profile.sh
+          bash scripts/katwork-profile.sh
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Exercise the codec gate
+        run: |
+          set -o pipefail
+          cargo test --locked -p filmcraft-cli --no-default-features --test katwork_codecs 2>&1 | tee katwork-codecs.log
+          grep -Eq '^test result: ok\. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out;' katwork-codecs.log
+      - run: cargo build --locked -p filmcraft-web --no-default-features --target wasm32-unknown-unknown

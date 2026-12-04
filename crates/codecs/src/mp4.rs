@@ -270,6 +270,9 @@ impl Mp4Source {
     pub fn open_reader(name: &str, reader: filmcraft_media::SharedReader) -> crate::Result<Self> {
         let bytes = crate::Src(reader);
         let mut file = filmcraft_isobmff::open(&bytes).map_err(|e| CodecError::Container(e.to_string()))?;
+        for entry in file.tracks.iter().flat_map(|t| &t.entries) {
+            crate::require_entry(entry)?;
+        }
         // A track needs samples, a sample description and a timescale to be playable (damaged
         // files can lack them: indexing `entries[0]` or dividing by the timescale used to panic).
         let playable = |t: &&filmcraft_isobmff::Track, kind| t.kind == kind && !t.samples.is_empty() && !t.entries.is_empty() && t.timescale > 0;
@@ -329,6 +332,7 @@ impl Mp4Source {
                 (info.width, info.height) = (info.height, info.width);
                 info.par = (info.par.1, info.par.0);
             }
+            #[cfg(feature = "patent-codecs")]
             if matches!(entry.codec, CodecConfig::Dnx { .. }) {
                 // the sample entry doesn't say which VC-3 compression ID it is: read the first frame header
                 let s0 = &t.samples[0];
@@ -344,6 +348,7 @@ impl Mp4Source {
                     info.has_alpha = h.alpha;
                 }
             }
+            #[cfg(feature = "patent-codecs")]
             if matches!(entry.codec, CodecConfig::ProRes { .. }) {
                 // a 4444 fourcc doesn't mean the frames carry alpha (alpha_channel_type does): read the first frame header
                 let s0 = &t.samples[0];
@@ -595,6 +600,7 @@ impl MediaSource for Mp4Source {
 /// Channel layout and sample rate metadata for AC-3 / E-AC-3 in ISO-BMFF. The sample-entry channel
 /// count is required to be two, but the real layout is in `dac3` / `dec3` (ETSI TS 102 366 Annex F).
 /// Without a usable descriptor, a primary syncframe header is a safe fallback.
+#[cfg(feature = "patent-codecs")]
 fn ac3_stream_info(t: &filmcraft_isobmff::Track, bytes: &crate::Src) -> Option<(u32, u32)> {
     let entry = t.entries.first()?;
     if let Some((rate, channels)) = match &entry.codec {
@@ -644,6 +650,7 @@ fn audio_stream_info(t: &filmcraft_isobmff::Track, bytes: &crate::Src) -> Option
         ),
         CodecConfig::Pcm(p) => (p.sample_rate as u32, p.channels, Some(p.bits as u32)),
         CodecConfig::Opus(o) => (crate::audio::OPUS_RATE, (o.output_channels as u32).max(1), None),
+        #[cfg(feature = "patent-codecs")]
         CodecConfig::Ac3 { .. } | CodecConfig::Eac3 { .. } => match ac3_stream_info(t, bytes) {
             // A syncframe fallback names the sample rate; a descriptor alone does not, so keep
             // the sample-entry rate, which the muxer must supply.
@@ -698,10 +705,13 @@ pub(crate) fn codec_label(c: &CodecConfig) -> String {
         // the editing codec of iMovie and Final Cut; no decoder here reads it (#3646)
         CodecConfig::Unknown { fourcc, .. } if fourcc.0 == *b"icod" => "Apple Intermediate Codec".into(),
         CodecConfig::Av1(c) => format!("AV1 ({} Profile)", ["Main", "High", "Professional"].get(c.seq_profile as usize).unwrap_or(&"Main")),
+        #[cfg(feature = "patent-codecs")]
         CodecConfig::Apv(a) => match craft_video::apv::Profile::from_idc(a.profile_idc) {
             Some(p) => p.name().into(),
             None => "APV".into(),
         },
+        #[cfg(not(feature = "patent-codecs"))]
+        CodecConfig::Apv(_) => "APV".into(),
         CodecConfig::ProRes { fourcc } => match &fourcc.0 {
             b"apco" => "Apple ProRes 422 Proxy".into(),
             b"apcs" => "Apple ProRes 422 LT".into(),
@@ -727,6 +737,7 @@ pub(crate) fn codec_label(c: &CodecConfig) -> String {
 }
 
 /// "YUV 4:2:2 10-bit" from an H.264 / HEVC `chroma_format_idc` and bit depth.
+#[cfg(feature = "patent-codecs")]
 fn yuv_label(chroma_format_idc: u32, bits: u32) -> String {
     let sub = match chroma_format_idc {
         0 => "4:0:0",
@@ -742,6 +753,7 @@ fn yuv_label(chroma_format_idc: u32, bits: u32) -> String {
 /// extension is not trusted over the SPS: muxers have been seen writing `chroma_format` 0 (4:0:0)
 /// into it for 4:2:0 files, which labelled them "4:0:0" (#1959). The profile alone can't say (High
 /// 4:2:2 is 8 or 10-bit, High 10 can be 8-bit).
+#[cfg(feature = "patent-codecs")]
 fn avc_format(a: &filmcraft_isobmff::AvcConfig) -> Option<(u32, u32)> {
     let from_sps =
         a.sps.first().and_then(|n| n.get(1..)).and_then(|rbsp| craft_video::h264::decode::params::Sps::parse(&filmcraft_bitstream::unescape_rbsp(rbsp)).ok());
@@ -761,6 +773,7 @@ fn avc_format(a: &filmcraft_isobmff::AvcConfig) -> Option<(u32, u32)> {
 
 /// `chroma_format_idc` and luma bit depth of an HEVC track: from its first SPS, which is what the
 /// decoder decodes, else the `hvcC` record's own fields (which a muxer may leave at 0, i.e. "4:0:0").
+#[cfg(feature = "patent-codecs")]
 fn hevc_format(h: &filmcraft_isobmff::HevcConfig) -> (u32, u32) {
     let from_sps =
         h.sps().first().and_then(|n| n.get(2..)).and_then(|rbsp| craft_video::hevc::decode::params::Sps::parse(&filmcraft_bitstream::unescape_rbsp(rbsp)).ok());
@@ -772,7 +785,9 @@ fn hevc_format(h: &filmcraft_isobmff::HevcConfig) -> (u32, u32) {
 
 fn pixfmt_label(c: &CodecConfig) -> String {
     match c {
+        #[cfg(feature = "patent-codecs")]
         CodecConfig::Avc(a) => avc_format(a).map(|(chroma, bits)| yuv_label(chroma, bits)).unwrap_or_default(),
+        #[cfg(feature = "patent-codecs")]
         CodecConfig::Hevc(h) => {
             let (chroma, bits) = hevc_format(h);
             yuv_label(chroma, bits)
@@ -785,6 +800,7 @@ fn pixfmt_label(c: &CodecConfig) -> String {
             };
             format!("YUV {sub} {}-bit", c.bit_depth.max(8))
         }
+        #[cfg(feature = "patent-codecs")]
         CodecConfig::Apv(a) => {
             let chroma = craft_video::apv::ChromaFormat::from_idc(a.chroma_format_idc).unwrap_or(craft_video::apv::ChromaFormat::Yuv422);
             crate::apv::apv_pixfmt_label(chroma, a.bit_depth_minus8.saturating_add(8))

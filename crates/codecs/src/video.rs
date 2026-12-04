@@ -56,6 +56,7 @@ pub trait VideoDecoder: Send {
 /// Worker threads of the H.264 decoders made for background work (thumbnails): a frame-threaded
 /// 4K decoder holds `threads + 2` pictures in flight (~0.5 GB with 16 threads), and the frame
 /// workers already decode different files in parallel.
+#[cfg(feature = "patent-codecs")]
 const BACKGROUND_H264_THREADS: usize = 2;
 
 /// NAL unit headers of a length-prefixed (avcC / hvcC) sample: the first two bytes of each unit.
@@ -233,6 +234,7 @@ pub fn mjpeg_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
 }
 
 /// Our pure-Rust H.264 decoder (frame-threaded).
+#[cfg(feature = "patent-codecs")]
 pub struct H264Decoder {
     avcc: Vec<u8>,
     dec: craft_video::h264::decode::Decoder,
@@ -242,6 +244,7 @@ pub struct H264Decoder {
     threads: usize,
 }
 
+#[cfg(feature = "patent-codecs")]
 impl H264Decoder {
     /// The worker threads for a decoder made now.
     fn threads_now() -> usize {
@@ -294,6 +297,7 @@ impl H264Decoder {
 /// An H.264 decoder error as a [`CodecError`]: a feature the decoder does not implement (High
 /// 4:2:2, field pictures...) is [`CodecError::Unsupported`], so the media pool shows the
 /// unreadable slate instead of a black picture (#626); anything else is a decode error.
+#[cfg(feature = "patent-codecs")]
 fn h264_error(e: craft_video::h264::decode::Error) -> CodecError {
     match e {
         craft_video::h264::decode::Error::Unsupported(what) => CodecError::Unsupported(format!("H.264: {what}")),
@@ -301,6 +305,7 @@ fn h264_error(e: craft_video::h264::decode::Error) -> CodecError {
     }
 }
 
+#[cfg(feature = "patent-codecs")]
 impl VideoDecoder for H264Decoder {
     fn decode(&mut self, sample: &[u8], pts: i64) -> Result<Vec<DecodedFrame>> {
         let pics = self.dec.decode(sample, pts).map_err(h264_error)?;
@@ -347,15 +352,23 @@ impl VideoDecoder for H264Decoder {
 
 /// The H.264 decoder's output planes come from the frames the caches evicted
 /// (`filmcraft_frame::pool`) instead of the allocator.
+#[cfg(feature = "patent-codecs")]
 fn recycle_h264_planes() {
     craft_video::h264::decode::set_plane_allocator(filmcraft_frame::pool::take_u8);
 }
 
 /// Worker threads each H.264 decoder uses (frame threading; 1 on wasm).
+#[cfg(feature = "patent-codecs")]
 pub fn h264_threads() -> usize {
     craft_video::h264::decode::default_threads()
 }
 
+#[cfg(not(feature = "patent-codecs"))]
+pub fn h264_threads() -> usize {
+    0
+}
+
+#[cfg(feature = "patent-codecs")]
 pub fn h264_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
     match &e.codec {
         CodecConfig::Avc(a) => Some(H264Decoder::new(a.to_bytes()).map(|d| Box::new(d) as Box<dyn VideoDecoder>)),
@@ -364,6 +377,7 @@ pub fn h264_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
 }
 
 /// Our pure-Rust HEVC decoder (Main / Main 10 and 4:2:2, frame-threaded).
+#[cfg(feature = "patent-codecs")]
 pub struct HevcDecoder {
     hvcc: Vec<u8>,
     dec: craft_video::hevc::decode::Decoder,
@@ -371,6 +385,7 @@ pub struct HevcDecoder {
     highest_tid: Option<u8>,
 }
 
+#[cfg(feature = "patent-codecs")]
 impl HevcDecoder {
     pub fn new(hvcc: Vec<u8>) -> Result<Self> {
         let dec = craft_video::hevc::decode::Decoder::from_hvcc(&hvcc).map_err(hevc_error)?;
@@ -418,6 +433,7 @@ impl HevcDecoder {
 }
 
 /// An HEVC decoder error as a [`CodecError`] (see [`h264_error`]).
+#[cfg(feature = "patent-codecs")]
 fn hevc_error(e: craft_video::hevc::decode::Error) -> CodecError {
     match e {
         craft_video::hevc::decode::Error::Unsupported(what) => CodecError::Unsupported(format!("HEVC: {what}")),
@@ -425,6 +441,7 @@ fn hevc_error(e: craft_video::hevc::decode::Error) -> CodecError {
     }
 }
 
+#[cfg(feature = "patent-codecs")]
 impl VideoDecoder for HevcDecoder {
     fn decode(&mut self, sample: &[u8], pts: i64) -> Result<Vec<DecodedFrame>> {
         let pics = self.dec.decode(sample, pts).map_err(hevc_error)?;
@@ -457,6 +474,7 @@ impl VideoDecoder for HevcDecoder {
     }
 }
 
+#[cfg(feature = "patent-codecs")]
 pub fn hevc_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
     match &e.codec {
         CodecConfig::Hevc(c) => Some(HevcDecoder::new(c.to_bytes()).map(|d| Box::new(d) as Box<dyn VideoDecoder>)),
@@ -735,8 +753,10 @@ pub fn av1_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
 }
 
 /// Our ProRes decoder (every frame is intra; slices decode in parallel).
+#[cfg(feature = "patent-codecs")]
 pub struct ProResDecoder;
 
+#[cfg(feature = "patent-codecs")]
 impl VideoDecoder for ProResDecoder {
     fn decode(&mut self, sample: &[u8], pts: i64) -> Result<Vec<DecodedFrame>> {
         use std::sync::Arc;
@@ -779,15 +799,18 @@ impl VideoDecoder for ProResDecoder {
     }
 }
 
+#[cfg(feature = "patent-codecs")]
 pub fn prores_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
     matches!(e.codec, CodecConfig::ProRes { .. }).then(|| Ok(Box::new(ProResDecoder) as Box<dyn VideoDecoder>))
 }
 
 /// Our APV (Advanced Professional Video, RFC 9924) decoder (every frame is intra; tiles decode in
 /// parallel).
+#[cfg(feature = "patent-codecs")]
 pub struct ApvDecoder;
 
 /// Convert a decoded APV frame to a [`VideoFrame`].
+#[cfg(feature = "patent-codecs")]
 pub fn apv_to_video_frame(f: craft_video::apv::Frame) -> VideoFrame {
     use std::sync::Arc;
     let chroma = match f.chroma {
@@ -830,6 +853,7 @@ pub fn apv_to_video_frame(f: craft_video::apv::Frame) -> VideoFrame {
     VideoFrame { width: f.width, height: f.height, data, color, par: (1, 1), pts: filmcraft_time::Tick::ZERO }
 }
 
+#[cfg(feature = "patent-codecs")]
 impl VideoDecoder for ApvDecoder {
     fn decode(&mut self, sample: &[u8], pts: i64) -> Result<Vec<DecodedFrame>> {
         let f = craft_video::apv::decode_frame(sample).map_err(|e| CodecError::Decode(e.to_string()))?;
@@ -847,15 +871,18 @@ impl VideoDecoder for ApvDecoder {
     }
 }
 
+#[cfg(feature = "patent-codecs")]
 pub fn apv_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
     matches!(e.codec, CodecConfig::Apv(_)).then(|| Ok(Box::new(ApvDecoder) as Box<dyn VideoDecoder>))
 }
 
 /// Our DNxHD / DNxHR (VC-3) decoder (every frame is intra; macroblock rows decode in parallel).
+#[cfg(feature = "patent-codecs")]
 pub struct DnxDecoder;
 
 /// Convert a decoded VC-3 frame to a [`VideoFrame`]. RGB (4:4:4) frames are converted to
 /// BT.709 video-range Y'CbCr 4:4:4 at the coded depth.
+#[cfg(feature = "patent-codecs")]
 pub fn dnx_to_video_frame(f: craft_video::dnx::Frame) -> VideoFrame {
     use std::sync::Arc;
     let chroma = match f.chroma {
@@ -902,6 +929,7 @@ pub fn dnx_to_video_frame(f: craft_video::dnx::Frame) -> VideoFrame {
     VideoFrame { width: f.width, height: f.height, data, color, par, pts: filmcraft_time::Tick::ZERO }
 }
 
+#[cfg(feature = "patent-codecs")]
 impl VideoDecoder for DnxDecoder {
     fn decode(&mut self, sample: &[u8], pts: i64) -> Result<Vec<DecodedFrame>> {
         let f = decode_dnx_frame(sample).map_err(|e| CodecError::Decode(e.to_string()))?;
@@ -919,11 +947,13 @@ impl VideoDecoder for DnxDecoder {
     }
 }
 
+#[cfg(feature = "patent-codecs")]
 pub fn dnx_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
     matches!(e.codec, CodecConfig::Dnx { .. }).then(|| Ok(Box::new(DnxDecoder) as Box<dyn VideoDecoder>))
 }
 
 /// Our MPEG-1 / MPEG-2 video decoder (Main / 4:2:2 profile, field and frame pictures).
+#[cfg(feature = "patent-codecs")]
 pub struct Mpeg2Decoder {
     dec: craft_video::mpeg2::Decoder,
     /// Sequence header (and extensions) fed after a reset, so a random-access point without its
@@ -931,6 +961,7 @@ pub struct Mpeg2Decoder {
     header: Vec<u8>,
 }
 
+#[cfg(feature = "patent-codecs")]
 impl Mpeg2Decoder {
     pub fn new(header: Vec<u8>) -> Self {
         let mut d = Self { dec: craft_video::mpeg2::Decoder::new(), header };
@@ -946,6 +977,7 @@ impl Mpeg2Decoder {
 
 /// The sequence header with its extensions at the start of an MPEG video sample (up to the first
 /// GOP or picture start code).
+#[cfg(feature = "patent-codecs")]
 pub fn mpeg2_sequence_header(sample: &[u8]) -> Option<Vec<u8>> {
     let codes = craft_video::mpeg2::start_codes(sample);
     let (start, _) = *codes.iter().find(|c| c.1 == 0xB3)?;
@@ -955,6 +987,7 @@ pub fn mpeg2_sequence_header(sample: &[u8]) -> Option<Vec<u8>> {
 
 /// Convert a decoded MPEG-1/2 picture. Colour comes from the sequence display extension
 /// (defaults: BT.601 for SD, BT.709 for HD); the pixel aspect from the aspect ratio code.
+#[cfg(feature = "patent-codecs")]
 pub fn mpeg2_to_video_frame(p: craft_video::mpeg2::Picture) -> VideoFrame {
     use std::sync::Arc;
     let info = &p.info;
@@ -990,6 +1023,7 @@ pub fn mpeg2_to_video_frame(p: craft_video::mpeg2::Picture) -> VideoFrame {
 }
 
 /// "YUV 4:2:2 8-bit, interlaced (upper field first)" for the media info.
+#[cfg(feature = "patent-codecs")]
 pub fn mpeg2_pixel_format(info: &craft_video::mpeg2::SequenceInfo, field_order: Option<craft_video::mpeg2::FieldOrder>) -> String {
     let sub = match info.chroma {
         craft_video::mpeg2::ChromaFormat::Yuv420 => "4:2:0",
@@ -1004,6 +1038,7 @@ pub fn mpeg2_pixel_format(info: &craft_video::mpeg2::SequenceInfo, field_order: 
     format!("YUV {sub} 8-bit{scan}")
 }
 
+#[cfg(feature = "patent-codecs")]
 impl VideoDecoder for Mpeg2Decoder {
     fn decode(&mut self, sample: &[u8], pts: i64) -> Result<Vec<DecodedFrame>> {
         let pics = self.dec.decode(sample, pts).map_err(|e| CodecError::Decode(e.to_string()))?;
@@ -1029,7 +1064,7 @@ impl VideoDecoder for Mpeg2Decoder {
 
 /// QuickTime / MP4 sample entries carrying MPEG-1/2 video: XDCAM (EX/HD/HD422), IMX, HDV,
 /// generic `mp2v`/`mpg2`, and `mp4v` whose `esds` object type is MPEG-1/2 video (0x60-0x65, 0x6A).
-fn is_mpeg2_entry(fourcc: &[u8; 4], raw: &[u8]) -> bool {
+pub(crate) fn is_mpeg2_entry(fourcc: &[u8; 4], raw: &[u8]) -> bool {
     match fourcc {
         b"mp2v" | b"mpg2" | b"m2v1" | b"mpg1" | b"m1v " | b"m1v1" | b"mx3n" | b"mx4n" | b"mx5n" | b"mx3p" | b"mx4p" | b"mx5p" | b"xdhd" | b"xdh2" => true,
         [b'x', b'd', b'v' | b'5', _] | [b'h', b'd', b'v', _] => true,
@@ -1045,6 +1080,7 @@ pub fn raw_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
     Some(RawVideoDecoder::new(format, u32::from(v.width), u32::from(v.height), false).map(|d| Box::new(d) as Box<dyn VideoDecoder>))
 }
 
+#[cfg(feature = "patent-codecs")]
 pub fn mpeg2_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
     match &e.codec {
         CodecConfig::Unknown { fourcc, raw } if is_mpeg2_entry(&fourcc.0, raw) => {
@@ -1101,6 +1137,7 @@ mod disposable_tests {
 }
 
 #[cfg(test)]
+#[cfg(feature = "patent-codecs")]
 mod hevc_convert_tests {
     use super::HevcDecoder;
     use craft_video::hevc::decode::{ChromaFormat, ColorInfo, Picture, Plane};
@@ -1244,12 +1281,14 @@ mod raw_video_tests {
 }
 
 /// Decode with FilmCraft's historical 1 GiB ProRes output-plane ceiling.
+#[cfg(feature = "patent-codecs")]
 fn decode_prores_frame(sample: &[u8]) -> std::result::Result<craft_video::prores::Frame, craft_video::prores::Error> {
     let limits = craft_video::prores::DecodeLimits { max_pixels: u64::MAX, max_frame_bytes: 1 << 30 };
     craft_video::prores::decode_frame_with_limits(sample, &craft_video::prores::DecodeOptions::default(), &limits)
 }
 
 #[cfg(test)]
+#[cfg(feature = "patent-codecs")]
 mod prores_resource_tests {
     use super::*;
     use craft_video::prores::{AlphaType, ChromaFormat, ColorInfo, FrameHeader, Interlace};
@@ -1302,9 +1341,11 @@ mod prores_resource_tests {
 /// every coding unit plus the output picture) stays within 1 GiB. That covers 8K DNxHR 444 with
 /// alpha (about 570 MB of 16-bit samples), which craft-video's default 256 MiB per-unit plane
 /// budget would refuse.
+#[cfg(feature = "patent-codecs")]
 const DNX_MAX_FRAME_BYTES: usize = 1 << 30;
 
 /// Decode one DNx frame with craft-video, keeping FilmCraft's 1 GiB whole-frame limit.
+#[cfg(feature = "patent-codecs")]
 fn decode_dnx_frame(sample: &[u8]) -> craft_video::dnx::Result<craft_video::dnx::Frame> {
     let h = craft_video::dnx::probe(sample)?;
     check_dnx_frame_budget(&h)?;
@@ -1313,12 +1354,14 @@ fn decode_dnx_frame(sample: &[u8]) -> craft_video::dnx::Result<craft_video::dnx:
 
 /// craft-video decode options with the per-unit plane budget raised to FilmCraft's frame ceiling
 /// (the whole-frame check above is the binding limit).
+#[cfg(feature = "patent-codecs")]
 fn dnx_decode_options() -> craft_video::dnx::DecodeOptions {
     craft_video::dnx::DecodeOptions { max_decoded_plane_bytes: DNX_MAX_FRAME_BYTES, ..Default::default() }
 }
 
 /// Reject a frame whose decoded storage would exceed [`DNX_MAX_FRAME_BYTES`] before anything is
 /// allocated (the check the FilmCraft-local decoder ran on the first coding-unit header).
+#[cfg(feature = "patent-codecs")]
 fn check_dnx_frame_budget(h: &craft_video::dnx::FrameHeader) -> craft_video::dnx::Result<()> {
     use craft_video::dnx::{ChromaFormat, Error};
     const TOO_BIG: Error = Error::Invalid("frame dimensions exceed the decoder memory limit");
@@ -1351,6 +1394,7 @@ fn check_dnx_frame_budget(h: &craft_video::dnx::FrameHeader) -> craft_video::dnx
 }
 
 #[cfg(test)]
+#[cfg(feature = "patent-codecs")]
 mod dnx_resource_tests {
     use super::*;
     use craft_video::dnx::{ChromaFormat, Encoder, Frame, FrameHeader, Profile, header};

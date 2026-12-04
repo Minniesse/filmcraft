@@ -8,7 +8,7 @@ use super::{
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Format {
     /// MPEG-4 (or QuickTime, see [`Multiplexer`]), H.264 video + AAC audio.
-    #[default]
+    #[cfg_attr(feature = "patent-codecs", default)]
     #[serde(rename = "h264", alias = "H264")]
     H264,
     /// MPEG-4 (or QuickTime, see [`Multiplexer`]), H.265 / HEVC Main (8-bit) video + AAC audio. There is no
@@ -33,6 +33,7 @@ pub enum Format {
     #[serde(rename = "apv", alias = "Apv")]
     Apv,
     /// QuickTime, Motion-JPEG + PCM.
+    #[cfg_attr(not(feature = "patent-codecs"), default)]
     #[serde(rename = "mjpeg", alias = "Mjpeg")]
     Mjpeg,
     /// Numbered PNG stills ([`image_sequence_path`]).
@@ -83,6 +84,12 @@ pub enum Format {
 }
 
 impl Format {
+    /// Whether this format requires a codec excluded from this build.
+    pub fn codec_disabled(self) -> bool {
+        !cfg!(feature = "patent-codecs")
+            && matches!(self, Self::H264 | Self::Hevc | Self::ProRes | Self::DnxHr | Self::Apv | Self::MxfOp1a | Self::MxfOpAtom | Self::Aac)
+    }
+
     pub fn from_name(s: &str) -> Option<Format> {
         Some(match s.to_ascii_lowercase().replace([' ', '-', '_', '.'], "").as_str() {
             "h264" | "mp4" | "avc" | "m4v" => Format::H264,
@@ -254,6 +261,7 @@ pub enum H264Pass {
     #[default]
     Single,
     First,
+    #[cfg(feature = "patent-codecs")]
     Second(craft_video::h264::PassStats),
 }
 
@@ -432,7 +440,7 @@ impl ColorSignal {
 impl Default for ExportSettings {
     fn default() -> Self {
         Self {
-            format: Format::H264,
+            format: Format::default(),
             path: String::new(),
             range: None,
             scale: 1.0,
@@ -526,8 +534,17 @@ impl ExportSettings {
         Ok(())
     }
 
+    /// Check the effective codecs before creating an output or enqueueing the job.
+    pub fn validate_codecs(&self) -> Result<()> {
+        if self.format.codec_disabled() || !cfg!(feature = "patent-codecs") && self.has_audio() && self.audio_codec() == AudioCodec::Aac {
+            return Err(ExportError::Unsupported("codec not available in this build".into()));
+        }
+        Ok(())
+    }
+
     /// Reject settings the encoders cannot honour.
     pub fn validate(&self) -> Result<()> {
+        self.validate_codecs()?;
         if let Some(range) = self.range {
             validate_range(range)?;
         }

@@ -526,6 +526,7 @@ impl ExportSettings {
     pub fn supports_alpha(&self) -> bool {
         match self.format {
             Format::PngSequence | Format::TiffSequence | Format::TgaSequence | Format::ExrSequence | Format::Gif => true,
+            #[cfg(feature = "patent-codecs")]
             Format::ProRes => crate::prores_profile(&self.prores_profile).chroma() == craft_video::prores::ChromaFormat::Yuv444,
             _ => false,
         }
@@ -632,6 +633,7 @@ impl ExportSettings {
         let video_bps = match self.video_format() {
             Format::Aac | Format::Mp3 => 0.0,
             Format::H264 | Format::Hevc | Format::Av1 => r.target_kbps as f64 * 1000.0,
+            #[cfg(feature = "patent-codecs")]
             Format::ProRes => crate::prores_profile(&self.prores_profile).nominal_mbps_1080p30() * 1e6 * px / (1920.0 * 1080.0) * fps / 29.97,
             Format::DnxHr => {
                 // nominal 1080p29.97 data rates of the DNxHR profiles (Mb/s)
@@ -643,6 +645,7 @@ impl ExportSettings {
                 };
                 mbps * 1e6 * px / (1920.0 * 1080.0) * fps / 29.97
             }
+            #[cfg(feature = "patent-codecs")]
             Format::Apv => {
                 let bpp = match crate::apv_profile(&self.apv_profile) {
                     craft_video::apv::Profile::P422_12 => 3.6,
@@ -652,6 +655,8 @@ impl ExportSettings {
                 };
                 px * fps * bpp
             }
+            #[cfg(not(feature = "patent-codecs"))]
+            Format::ProRes | Format::Apv => 0.0,
             Format::Mjpeg | Format::JpegSequence => px * 8.0 * (0.4 + self.quality as f64 / 100.0 * 2.0) * fps / 8.0,
             Format::PngSequence => px * if self.keeps_alpha() { 4.0 } else { 3.0 } * 0.45 * 8.0 * fps,
             Format::BmpSequence => px * 3.0 * 8.0 * fps,
@@ -738,6 +743,7 @@ impl ExportSettings {
                     };
                     v += &format!(", keyframe every {} frames", r.keyint);
                 }
+                #[cfg(feature = "patent-codecs")]
                 Format::ProRes => {
                     use craft_video::prores::Profile;
                     v += match crate::prores_profile(&self.prores_profile) {
@@ -750,6 +756,7 @@ impl ExportSettings {
                     }
                 }
                 Format::DnxHr => v += &format!(", DNxHR {}", if self.dnx_profile.is_empty() { "HQ".into() } else { self.dnx_profile.to_ascii_uppercase() }),
+                #[cfg(feature = "patent-codecs")]
                 Format::Apv => v += &format!(", {}", crate::apv_profile(&self.apv_profile).name()),
                 Format::Mjpeg | Format::JpegSequence => v += &format!(", quality {}", self.quality),
                 Format::DpxSequence => v += ", 10-bit RGB",

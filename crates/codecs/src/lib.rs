@@ -39,6 +39,7 @@ pub mod y4m;
 
 use std::sync::{Arc, RwLock};
 
+#[cfg(feature = "patent-codecs")]
 pub use apv::ApvSource;
 pub use audio::AudioFileSource;
 pub use avi::AviSource;
@@ -66,6 +67,34 @@ pub enum CodecError {
 
 pub type Result<T> = std::result::Result<T, CodecError>;
 
+/// Diagnostic for a codec omitted by the reduced profile.
+pub const DISABLED_CODEC: &str = "codec not available in this build";
+
+impl CodecError {
+    pub(crate) fn disabled() -> Self {
+        Self::Unsupported(DISABLED_CODEC.into())
+    }
+}
+
+pub(crate) fn require_entry(entry: &filmcraft_isobmff::SampleEntry) -> Result<()> {
+    use filmcraft_isobmff::CodecConfig;
+    let disabled = matches!(
+        entry.codec,
+        CodecConfig::Avc(_)
+            | CodecConfig::Hevc(_)
+            | CodecConfig::ProRes { .. }
+            | CodecConfig::Dnx { .. }
+            | CodecConfig::Apv(_)
+            | CodecConfig::Aac(_)
+            | CodecConfig::Ac3 { .. }
+            | CodecConfig::Eac3 { .. }
+    ) || matches!(&entry.codec, CodecConfig::Unknown { fourcc, raw } if video::is_mpeg2_entry(&fourcc.0, raw));
+    if !cfg!(feature = "patent-codecs") && disabled {
+        return Err(CodecError::disabled());
+    }
+    Ok(())
+}
+
 impl From<CodecError> for filmcraft_media::MediaError {
     fn from(e: CodecError) -> Self {
         match e {
@@ -77,16 +106,22 @@ impl From<CodecError> for filmcraft_media::MediaError {
 }
 
 /// Our own (pure-Rust) decoders, in the order they are tried.
-const BUILTIN_FACTORIES: [VideoDecoderFactory; 11] = [
+const BUILTIN_FACTORIES: &[VideoDecoderFactory] = &[
+    #[cfg(feature = "patent-codecs")]
     video::h264_factory,
+    #[cfg(feature = "patent-codecs")]
     video::hevc_factory,
     video::vp8_factory,
     video::vp9_factory,
     video::av1_factory,
+    #[cfg(feature = "patent-codecs")]
     video::apv_factory,
+    #[cfg(feature = "patent-codecs")]
     video::prores_factory,
+    #[cfg(feature = "patent-codecs")]
     video::dnx_factory,
     video::mjpeg_factory,
+    #[cfg(feature = "patent-codecs")]
     video::mpeg2_factory,
     video::raw_factory,
 ];
@@ -111,6 +146,7 @@ pub fn video_decoder_registered(f: VideoDecoderFactory) -> bool {
 
 /// Create a decoder for a sample entry.
 pub fn make_video_decoder(entry: &filmcraft_isobmff::SampleEntry) -> Result<Box<dyn VideoDecoder>> {
+    require_entry(entry)?;
     let g = factories().read().unwrap_or_else(|e| e.into_inner());
     for f in g.iter() {
         if let Some(r) = f(entry) {
@@ -123,6 +159,7 @@ pub fn make_video_decoder(entry: &filmcraft_isobmff::SampleEntry) -> Result<Box<
 /// Create one of our own (software) decoders for a sample entry, skipping registered factories:
 /// what a hardware decoder falls back to when it fails mid-stream.
 pub fn software_video_decoder(entry: &filmcraft_isobmff::SampleEntry) -> Result<Box<dyn VideoDecoder>> {
+    require_entry(entry)?;
     for f in BUILTIN_FACTORIES {
         if let Some(r) = f(entry) {
             return r;

@@ -92,6 +92,7 @@ impl ExportPresetLibrary {
         let mut v: Vec<ExportPreset> =
             filmcraft_export::builtin_presets().into_iter().filter(|b| !self.user.iter().any(|u| preset_key(&u.name) == preset_key(&b.name))).collect();
         v.extend(self.user.iter().cloned());
+        v.retain(|p| p.settings.validate_codecs().is_ok());
         v
     }
 
@@ -510,6 +511,7 @@ fn write_sidecar(s: &Session, project: &Project, seq: ItemId, settings: &ExportS
 
 /// Run an export of `seq` in `project` as a background job (or now, with `wait`); returns the job id.
 pub fn spawn_export(s: &mut Session, project: Arc<Project>, seq: ItemId, mut settings: ExportSettings, label: String, wait: bool) -> Result<u64> {
+    settings.validate_codecs().map_err(|e| EngineError::Other(e.to_string()))?;
     let format = settings.format;
     if !filmcraft_export::available(format) {
         return Err(EngineError::Other(format!("{} export is not available (no encoder registered)", format.label())));
@@ -1206,6 +1208,7 @@ fn formats(_: &mut Session, _: &Value) -> Result<Value> {
     Ok(Value::Array(
         Format::ALL
             .iter()
+            .filter(|f| !f.codec_disabled())
             .map(|f| {
                 let st = ExportSettings { format: *f, ..Default::default() };
                 json!({"id": f.id(), "label": f.label(), "extension": f.extension(), "video": st.has_video(), "audio": st.has_audio() || !st.has_video(),
