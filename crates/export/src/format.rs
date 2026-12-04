@@ -8,7 +8,7 @@ use super::{
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Format {
     /// MPEG-4 (or QuickTime, see [`Multiplexer`]), H.264 video + AAC audio.
-    #[default]
+    #[cfg_attr(feature = "patent-codecs", default)]
     #[serde(rename = "h264", alias = "H264")]
     H264,
     /// MPEG-4 (or QuickTime, see [`Multiplexer`]), H.265 / HEVC Main (8-bit) video + AAC audio. There is no
@@ -33,6 +33,7 @@ pub enum Format {
     #[serde(rename = "apv", alias = "Apv")]
     Apv,
     /// QuickTime, Motion-JPEG + PCM.
+    #[cfg_attr(not(feature = "patent-codecs"), default)]
     #[serde(rename = "mjpeg", alias = "Mjpeg")]
     Mjpeg,
     /// Numbered PNG stills ([`image_sequence_path`]).
@@ -439,7 +440,7 @@ impl ColorSignal {
 impl Default for ExportSettings {
     fn default() -> Self {
         Self {
-            format: Format::H264,
+            format: Format::default(),
             path: String::new(),
             range: None,
             scale: 1.0,

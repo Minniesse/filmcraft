@@ -25,7 +25,7 @@ filmcraft-isobmff = { workspace = true }
 filmcraft-matroska = { workspace = true }
 craft-media = { workspace = true, features = ["avi", "mpegts", "mxf", "ogg"] }
 filmcraft-bitstream = { workspace = true }
-craft-jpeg = { git = "https://github.com/Minniesse/craft-libs", rev = "0ac0a51971ca11537b4aa1ab44b17c8587e928b3" }
+craft-jpeg = { git = "https://github.com/Minniesse/craft-libs", rev = "5a0c5a70a98944aa389a77a4e15a9cdbfa7a35ff" }
 rayon = { workspace = true }
 thiserror = { workspace = true }
 log = { workspace = true }

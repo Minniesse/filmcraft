@@ -879,17 +879,18 @@ impl MediaSource for AudioFileSource {
 }
 
 pub fn opener(name: &str, bytes: Arc<[u8]>) -> Option<std::result::Result<SharedSource, MediaError>> {
+    let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    let decoded =
+        matches!(ext.as_str(), "mp3" | "mp2" | "aac" | "flac" | "ogg" | "oga" | "aif" | "aiff" | "aifc").then(|| AudioFileSource::decode(name, bytes.clone()));
+    // The permitted opener can synchronize to a real container past leading junk.
     if !cfg!(feature = "patent-codecs")
-        && bytes.len() >= 7
+        && decoded.as_ref().is_none_or(|result| result.is_err())
         && matches!(craft_audio::detect_container(&bytes, None), Some(craft_audio::Container::Adts | craft_audio::Container::Ac3))
+        && matches!(craft_audio::probe(&bytes, None), Err(craft_audio::AudioError::Unsupported(message)) if message == crate::DISABLED_CODEC)
     {
         return Some(Err(CodecError::disabled().into()));
     }
-    let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
-    if !matches!(ext.as_str(), "mp3" | "mp2" | "aac" | "flac" | "ogg" | "oga" | "aif" | "aiff" | "aifc") {
-        return None;
-    }
-    Some(AudioFileSource::decode(name, bytes).map(|s| Arc::new(s) as SharedSource).map_err(Into::into))
+    decoded.map(|result| result.map(|source| Arc::new(source) as SharedSource).map_err(Into::into))
 }
 
 #[cfg(test)]
