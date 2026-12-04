@@ -101,6 +101,9 @@ fn patent_codecs_are_refused_cleanly() {
         fixture(work, "คลิป HEVC.mp4", &["-c:v", "libx265", "-x265-params", "pools=1:frame-threads=1:log-level=error", "-tag:v", "hvc1", "-an"], false),
         fixture(work, "คลิป HEV1.mp4", &["-c:v", "libx265", "-x265-params", "pools=1:frame-threads=1:log-level=error", "-tag:v", "hev1", "-an"], false),
         fixture(work, "เสียง ทดสอบ.m4a", &["-c:a", "aac"], true),
+        fixture(work, "เสียง ADTS.aac", &["-c:a", "aac"], true),
+        fixture(work, "เสียง Dolby.ac3", &["-c:a", "ac3"], true),
+        fixture(work, "เสียง Dolby Plus.eac3", &["-c:a", "eac3"], true),
         fixture(work, "คลิป VP9+AAC.mp4", &["-c:v", "libvpx-vp9", "-c:a", "aac"], false),
         fixture(work, "คลิป ProRes.mov", &["-c:v", "prores", "-profile:v", "2", "-an"], false),
     ];
@@ -110,11 +113,15 @@ fn patent_codecs_are_refused_cleanly() {
     let paths: Vec<_> = cases.iter().chain([&misnamed, &accepted]).collect();
     let results = run_commands(paths.iter().map(|path| json!({"id":"file.import","params":{"paths":[path]}})));
     assert_eq!(results.len(), paths.len());
+    let mut missing_diagnostics = Vec::new();
     for (path, reply) in paths.iter().zip(&results).take(paths.len() - 1) {
-        assert_eq!(reply["ok"], false, "{path:?}: {reply}");
-        let errors = reply["error"].as_str().expect("error message");
-        assert!(errors.contains(DISABLED) && errors.contains(path.file_name().unwrap().to_str().unwrap()), "{reply}");
+        let name = path.file_name().unwrap().to_str().unwrap();
+        let has_diagnostic = reply["error"].as_str().is_some_and(|error| error.contains(DISABLED) && error.contains(name));
+        if reply["ok"] != false || !has_diagnostic {
+            missing_diagnostics.push(format!("{name}: {reply}"));
+        }
     }
+    assert!(missing_diagnostics.is_empty(), "{}", missing_diagnostics.join("\n"));
     let accepted = results.last().unwrap();
     assert_eq!(accepted["result"]["items"].as_array().unwrap().len(), 1, "{accepted}");
     assert_eq!(accepted["result"]["errors"], json!([]));
@@ -127,6 +134,8 @@ fn royalty_free_codecs_still_work() {
     let source = filmcraft_codecs::open_bytes(video.file_name().unwrap().to_str().unwrap(), std::fs::read(&video).unwrap().into()).unwrap();
     let frame = source.video_frame(FrameRequest::full(Tick(0))).expect("decode VP9");
     assert_eq!((frame.width, frame.height), (64, 48));
+    let rgba = frame.to_rgba8();
+    assert!(rgba.chunks_exact(4).any(|pixel| pixel[..3] != rgba[..3]), "the VP9 fixture should have more than one colour");
     let opus = source.audio(0, 4800, 48_000).expect("decode Opus");
     assert!(opus.channels.iter().flatten().any(|sample| sample.abs() > 0.05));
     let alac = fixture(dir.path(), "เสียง ALAC.m4a", &["-c:a", "alac"], true);
